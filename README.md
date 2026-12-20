@@ -13,8 +13,10 @@ A containerised web app that plots hourly weather forecasts (temperature and win
 ```sh
 git clone https://github.com/glenwirth/WeatherPlot.git
 cd WeatherPlot
-docker compose up --build
+docker compose up -d --build
 ```
+
+`-d` runs the stack detached so the terminal returns right after the containers start. Use `docker compose logs -f` to follow their output, or `docker compose down` to stop everything.
 
 This brings up three containers:
 
