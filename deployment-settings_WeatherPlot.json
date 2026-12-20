@@ -1,0 +1,23 @@
+{
+	"version": 0,
+	"repos": [
+		{
+			"type": "git",
+			"uri": "https://github.com/glenwirth/HighBytePublic.git",
+			"name": "HighBytePublic",
+			"author": "Glen WIrth",
+			"email": "glen.wirth@highbyte.com"
+		}
+	],
+	"fragments": [
+		{
+			"details": {
+				"type": "git",
+				"deployFile": "intelligencehub-deployment_WeatherPlot.json",
+				"repoName": "HighBytePublic",
+				"ref": "main"
+			},
+			"keyPaths": []
+		}
+	]
+}

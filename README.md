@@ -2,7 +2,7 @@
 
 A containerised web app that plots hourly weather forecasts (temperature and wind speed) for multiple locations on a single interactive dual-axis chart. Data is sourced from a [HighByte](https://www.highbyte.com/) Intelligence Hub via the vendor-neutral [i3x industrial data API](https://github.com/cesmii/i3X), with the National Weather Service's hourly forecast underneath.
 
-> **HighByte configuration:** the Intelligence Hub deployment that backs this app (connections, pipelines, and the `Weather` namespace exposed over i3x) is published at [github.com/glenwirth/HighBytePublic/blob/main/intelligencehub-deployment_WeatherPlot.json](https://github.com/glenwirth/HighBytePublic/blob/main/intelligencehub-deployment_WeatherPlot.json). A copy lives in this repo too and is mounted into the Hub by the compose stack.
+> **HighByte configuration:** the Intelligence Hub deployment that backs this app (connections, pipelines, and the `Weather` namespace exposed over i3x) is published at [github.com/glenwirth/HighBytePublic/blob/main/intelligencehub-deployment_WeatherPlot.json](https://github.com/glenwirth/HighBytePublic/blob/main/intelligencehub-deployment_WeatherPlot.json). The compose stack ships a tiny pointer file (`deployment-settings_WeatherPlot.json`) that tells the Hub to clone from `HighBytePublic` on startup, so the Hub stays in sync with the upstream automatically.
 
 ![overview](screenshot.png)
 
@@ -20,8 +20,8 @@ This brings up three containers:
 
 | Container | What it does |
 |---|---|
-| `highbyte-settings` | One-shot: copies `intelligencehub-deployment_WeatherPlot.json` into the Hub's data volume, then exits. |
-| `highbyte` | HighByte Intelligence Hub, loading that deployment file on every start. Exposes i3x on `8885`, config on `45245`, MQTT on `1885`. |
+| `highbyte-settings` | One-shot: copies the tiny `deployment-settings_WeatherPlot.json` pointer into the Hub's data volume, then exits. |
+| `highbyte` | HighByte Intelligence Hub, clones the referenced deployment from `glenwirth/HighBytePublic` on first start and applies it. Needs internet access on first boot. Exposes i3x on `8885`, config on `45245`, MQTT on `1885`. |
 | `weatherplot` | The ASP.NET Core web app. Listens on `5086`. |
 
 Open **http://localhost:5086** in a browser, enter your Intelligence Hub username and password on the Connection panel, click **Connect**. The chart loads all locations under the `Weather` root.
@@ -36,7 +36,7 @@ Copy `.env.example` to `.env` and edit any of:
 | `HIGHBYTE_DATA_PORT` | `8885` | Hub REST data port |
 | `HIGHBYTE_CONFIG_PORT` | `45245` | Hub configuration UI |
 | `HIGHBYTE_MQTT_PORT` | `1885` | Hub MQTT broker |
-| `HIGHBYTE_DEPLOYMENT_FILE_NAME` | `intelligencehub-deployment_WeatherPlot.json` | Local file mounted into the init container |
+| `HIGHBYTE_DEPLOYMENT_FILE_NAME` | `deployment-settings_WeatherPlot.json` | Pointer file mounted into the init container; references the real deployment on `HighBytePublic`. |
 
 ---
 
@@ -121,8 +121,7 @@ WeatherPlot/
 ├── Dockerfile                              Multi-stage: sdk:8.0 → aspnet:8.0
 ├── compose.yaml                            weatherplot + highbyte-settings + highbyte
 ├── .env.example                            Documented defaults (copy to .env to override)
-├── intelligencehub-deployment_WeatherPlot.json
-│                                           Loaded by the Hub on every start
+├── deployment-settings_WeatherPlot.json    Pointer the Hub uses to clone from HighBytePublic
 ├── WeatherPlot.Web/
 │   ├── WeatherPlot.Web.csproj              net8.0 + System.Security.Cryptography.ProtectedData
 │   ├── Program.cs                          Minimal-API endpoints above
