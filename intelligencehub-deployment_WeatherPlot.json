@@ -1,0 +1,1813 @@
+{
+  "productInfo" : {
+    "company" : "HighByte",
+    "product" : "IntelligenceHub",
+    "version" : "4.6.0",
+    "build" : "2026.12.17.343",
+    "stage" : "Release"
+  },
+  "project" : {
+    "version" : 16,
+    "connections" : [ {
+      "name" : "Weather_MQTT",
+      "type" : "mqtt",
+      "tags" : [ "WeatherPlot" ],
+      "writes" : {
+        "flattenModeledValues" : false
+      },
+      "writeThrottle" : {
+        "enabled" : false,
+        "maxBatchSizePerTarget" : 1000,
+        "batchDelay" : {
+          "duration" : 20,
+          "units" : "Milliseconds"
+        }
+      },
+      "subscriptions" : { },
+      "storeForward" : {
+        "enabled" : false,
+        "maxEntries" : 100,
+        "waitOnFailureInterval" : {
+          "duration" : 1,
+          "units" : "Seconds"
+        }
+      },
+      "settings" : {
+        "connectionTimeoutSeconds" : 10,
+        "keepAliveSeconds" : 60,
+        "requestTimeoutMS" : 5000,
+        "cleanSession" : true,
+        "ssl" : false,
+        "redundantBrokers" : [ ],
+        "maxInflight" : 1000,
+        "inputDiscovery" : "#",
+        "mcpEnabled" : "enabled",
+        "maxMessagesReceived" : 0,
+        "host" : "localhost",
+        "port" : "1885"
+      }
+    }, {
+      "name" : "Weather_RestAPI",
+      "type" : "rest.client",
+      "tags" : [ "WeatherPlot" ],
+      "writes" : {
+        "flattenModeledValues" : false
+      },
+      "writeThrottle" : {
+        "enabled" : false,
+        "maxBatchSizePerTarget" : 1000,
+        "batchDelay" : {
+          "duration" : 20,
+          "units" : "Milliseconds"
+        }
+      },
+      "subscriptions" : { },
+      "storeForward" : {
+        "enabled" : false,
+        "maxEntries" : 100,
+        "waitOnFailureInterval" : {
+          "duration" : 1,
+          "units" : "Seconds"
+        }
+      },
+      "settings" : {
+        "authentication" : {
+          "type" : "None",
+          "options" : { }
+        },
+        "baseURL" : "https://api.weather.gov/"
+      }
+    } ],
+    "conditions" : [ ],
+    "inputs" : [ {
+      "name" : "Forecast",
+      "connection" : "Weather_MQTT",
+      "type" : "mqtt",
+      "qualifier" : {
+        "payloadType" : "json",
+        "qos" : 0,
+        "topic" : "Weather/{{this.Location}}",
+        "inputType" : "LastPublish",
+        "includeTopic" : false,
+        "type" : "Tag"
+      },
+      "cacheLifetime" : {
+        "enabled" : false
+      },
+      "template" : {
+        "type" : "Off"
+      },
+      "referenceMap" : [ ],
+      "parameters" : {
+        "type" : "inline",
+        "model" : {
+          "name" : "params",
+          "tags" : [ ],
+          "attributes" : [ {
+            "attributeType" : "Internal",
+            "name" : "Location",
+            "nullable" : false,
+            "required" : false,
+            "array" : false,
+            "internalType" : {
+              "variant" : "String"
+            }
+          } ],
+          "modelVersion" : ""
+        }
+      }
+    }, {
+      "name" : "ForecastURL",
+      "connection" : "Weather_RestAPI",
+      "type" : "rest.client",
+      "qualifier" : {
+        "acceptType" : "*/*",
+        "method" : "GET",
+        "contentType" : "application/json",
+        "includeMetadata" : false,
+        "endpointURL" : "/points/{{this.Lat}},{{this.Long}}",
+        "isFile" : false,
+        "type" : "Tag"
+      },
+      "cacheLifetime" : {
+        "enabled" : false
+      },
+      "template" : {
+        "type" : "Off"
+      },
+      "referenceMap" : [ ],
+      "parameters" : {
+        "type" : "inline",
+        "model" : {
+          "name" : "params",
+          "tags" : [ ],
+          "attributes" : [ {
+            "attributeType" : "Internal",
+            "name" : "Long",
+            "nullable" : false,
+            "required" : false,
+            "array" : false,
+            "defaultValue" : "{{this.Long}}",
+            "internalType" : {
+              "variant" : "String"
+            }
+          }, {
+            "attributeType" : "Internal",
+            "name" : "Lat",
+            "nullable" : false,
+            "required" : false,
+            "array" : false,
+            "defaultValue" : "{{this.Lat}}",
+            "internalType" : {
+              "variant" : "String"
+            }
+          } ],
+          "modelVersion" : ""
+        }
+      }
+    }, {
+      "name" : "HourlyForecast",
+      "connection" : "Weather_RestAPI",
+      "type" : "rest.client",
+      "qualifier" : {
+        "acceptType" : "*/*",
+        "method" : "GET",
+        "contentType" : "application/json",
+        "includeMetadata" : false,
+        "isFile" : false,
+        "endpointURL" : "/gridpoints/{{this.gridId}}/{{this.gridX}},{{this.gridY}}/forecast/hourly",
+        "type" : "Tag"
+      },
+      "cacheLifetime" : {
+        "enabled" : false
+      },
+      "template" : {
+        "type" : "Off"
+      },
+      "referenceMap" : [ ],
+      "parameters" : {
+        "type" : "inline",
+        "model" : {
+          "name" : "params",
+          "tags" : [ ],
+          "attributes" : [ {
+            "attributeType" : "Internal",
+            "name" : "gridX",
+            "nullable" : false,
+            "required" : false,
+            "array" : false,
+            "defaultValue" : "{{this.gridX}}",
+            "internalType" : {
+              "variant" : "String"
+            }
+          }, {
+            "attributeType" : "Internal",
+            "name" : "gridY",
+            "nullable" : false,
+            "required" : false,
+            "array" : false,
+            "defaultValue" : "{{this.gridY}}",
+            "internalType" : {
+              "variant" : "String"
+            }
+          }, {
+            "attributeType" : "Internal",
+            "name" : "gridId",
+            "nullable" : false,
+            "required" : false,
+            "array" : false,
+            "defaultValue" : "{{this.gridId}}",
+            "internalType" : {
+              "variant" : "String"
+            }
+          } ],
+          "modelVersion" : ""
+        }
+      }
+    } ],
+    "outputs" : [ ],
+    "modeling" : {
+      "models" : [ {
+        "name" : "Current",
+        "description" : "Created from forecast JSON.",
+        "tags" : [ "WeatherPlot" ],
+        "attributes" : [ {
+          "attributeType" : "Internal",
+          "name" : "Time",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "String"
+          }
+        }, {
+          "attributeType" : "Internal",
+          "name" : "Temperature",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "Int64"
+          }
+        }, {
+          "attributeType" : "Internal",
+          "name" : "WindSpeed",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "String"
+          }
+        }, {
+          "attributeType" : "Internal",
+          "name" : "WindDirection",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "String"
+          }
+        }, {
+          "attributeType" : "Internal",
+          "name" : "Forecast",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "String"
+          }
+        } ],
+        "modelVersion" : ""
+      }, {
+        "name" : "Forecast",
+        "description" : "Created from forecast JSON.",
+        "tags" : [ "WeatherPlot" ],
+        "attributes" : [ {
+          "attributeType" : "Object",
+          "name" : "Periods",
+          "nullable" : false,
+          "required" : false,
+          "array" : true,
+          "attributes" : [ {
+            "attributeType" : "Internal",
+            "name" : "Time",
+            "nullable" : false,
+            "required" : false,
+            "array" : false,
+            "internalType" : {
+              "variant" : "String"
+            }
+          }, {
+            "attributeType" : "Internal",
+            "name" : "Temperature",
+            "nullable" : false,
+            "required" : false,
+            "array" : false,
+            "internalType" : {
+              "variant" : "Int64"
+            }
+          }, {
+            "attributeType" : "Internal",
+            "name" : "WindSpeed",
+            "nullable" : false,
+            "required" : false,
+            "array" : false,
+            "internalType" : {
+              "variant" : "String"
+            }
+          }, {
+            "attributeType" : "Internal",
+            "name" : "WindDirection",
+            "nullable" : false,
+            "required" : false,
+            "array" : false,
+            "internalType" : {
+              "variant" : "String"
+            }
+          }, {
+            "attributeType" : "Internal",
+            "name" : "Forecast",
+            "nullable" : false,
+            "required" : false,
+            "array" : false,
+            "internalType" : {
+              "variant" : "String"
+            }
+          } ]
+        } ],
+        "modelVersion" : ""
+      }, {
+        "name" : "Position",
+        "tags" : [ "WeatherPlot" ],
+        "attributes" : [ {
+          "attributeType" : "Internal",
+          "name" : "Latitude",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "Any"
+          }
+        }, {
+          "attributeType" : "Internal",
+          "name" : "Longitude",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "Any"
+          }
+        } ],
+        "modelVersion" : ""
+      }, {
+        "name" : "Weather",
+        "tags" : [ "WeatherPlot" ],
+        "attributes" : [ {
+          "attributeType" : "Modeled",
+          "name" : "CurrentWeather",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "model" : "WeatherPeriod"
+        }, {
+          "attributeType" : "Modeled",
+          "name" : "WeatherForecast",
+          "nullable" : false,
+          "required" : false,
+          "array" : true,
+          "model" : "WeatherPeriod"
+        } ],
+        "modelVersion" : ""
+      }, {
+        "name" : "WeatherForecast",
+        "description" : "Created from forecast JSON.",
+        "tags" : [ "WeatherPlot" ],
+        "attributes" : [ {
+          "attributeType" : "Internal",
+          "name" : "Time",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "String"
+          }
+        }, {
+          "attributeType" : "Internal",
+          "name" : "Temperature",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "Int64"
+          }
+        }, {
+          "attributeType" : "Internal",
+          "name" : "WindSpeed",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "String"
+          }
+        }, {
+          "attributeType" : "Internal",
+          "name" : "WindDirection",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "String"
+          }
+        }, {
+          "attributeType" : "Internal",
+          "name" : "Forecast",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "String"
+          }
+        } ],
+        "modelVersion" : ""
+      }, {
+        "name" : "WeatherPeriod",
+        "tags" : [ "WeatherPlot" ],
+        "attributes" : [ {
+          "attributeType" : "Internal",
+          "name" : "Time",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "Any"
+          }
+        }, {
+          "attributeType" : "Internal",
+          "name" : "Temperature",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "Any"
+          }
+        }, {
+          "attributeType" : "Internal",
+          "name" : "WindSpeed",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "Any"
+          }
+        }, {
+          "attributeType" : "Internal",
+          "name" : "WindDirection",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "Any"
+          }
+        }, {
+          "attributeType" : "Internal",
+          "name" : "Forecast",
+          "nullable" : false,
+          "required" : false,
+          "array" : false,
+          "internalType" : {
+            "variant" : "Any"
+          }
+        } ],
+        "modelVersion" : ""
+      } ],
+      "instances" : [ {
+        "name" : "Current_Instance",
+        "tags" : [ "WeatherPlot" ],
+        "model" : "Current",
+        "rootValueAs" : "Object",
+        "template" : {
+          "type" : "Off"
+        },
+        "executeMode" : "V4",
+        "initExpression" : "",
+        "attributes" : [ {
+          "name" : "Time",
+          "expression" : {
+            "type" : "Reference",
+            "reference" : {
+              "type" : "Input",
+              "name" : "Topic",
+              "path" : ".CurrentWeather.Time",
+              "params" : {
+                "Topic" : "Weather/{{this.Location}}"
+              },
+              "connectionName" : "i3XLocationTracker_MQTT"
+            }
+          }
+        }, {
+          "name" : "Temperature",
+          "expression" : {
+            "type" : "Reference",
+            "reference" : {
+              "type" : "Input",
+              "name" : "Topic",
+              "path" : ".CurrentWeather.Temperature",
+              "params" : {
+                "Topic" : "Weather/{{this.Location}}"
+              },
+              "connectionName" : "i3XLocationTracker_MQTT"
+            }
+          }
+        }, {
+          "name" : "WindSpeed",
+          "expression" : {
+            "type" : "Reference",
+            "reference" : {
+              "type" : "Input",
+              "name" : "Topic",
+              "path" : ".CurrentWeather.WindSpeed",
+              "params" : {
+                "Topic" : "Weather/{{this.Location}}"
+              },
+              "connectionName" : "i3XLocationTracker_MQTT"
+            }
+          }
+        }, {
+          "name" : "WindDirection",
+          "expression" : {
+            "type" : "Reference",
+            "reference" : {
+              "type" : "Input",
+              "name" : "Topic",
+              "path" : ".CurrentWeather.WindDirection",
+              "params" : {
+                "Topic" : "Weather/{{this.Location}}"
+              },
+              "connectionName" : "i3XLocationTracker_MQTT"
+            }
+          }
+        }, {
+          "name" : "Forecast",
+          "expression" : {
+            "type" : "Reference",
+            "reference" : {
+              "type" : "Input",
+              "name" : "Topic",
+              "path" : ".CurrentWeather.Forecast",
+              "params" : {
+                "Topic" : "Weather/{{this.Location}}"
+              },
+              "connectionName" : "i3XLocationTracker_MQTT"
+            }
+          }
+        } ],
+        "parameters" : {
+          "type" : "inline",
+          "model" : {
+            "name" : "params",
+            "tags" : [ ],
+            "attributes" : [ {
+              "attributeType" : "Internal",
+              "name" : "Location",
+              "nullable" : false,
+              "required" : false,
+              "array" : false,
+              "defaultValue" : "Boston",
+              "internalType" : {
+                "variant" : "String"
+              }
+            } ],
+            "modelVersion" : ""
+          }
+        }
+      }, {
+        "name" : "Forecast_Instance",
+        "tags" : [ "WeatherPlot" ],
+        "model" : "Forecast",
+        "rootValueAs" : "Object",
+        "template" : {
+          "type" : "Off"
+        },
+        "executeMode" : "V4",
+        "initExpression" : "",
+        "attributes" : [ {
+          "name" : "Periods",
+          "expression" : {
+            "type" : "Reference",
+            "reference" : {
+              "type" : "Input",
+              "name" : "Topic",
+              "path" : ".WeatherForecast[]",
+              "params" : {
+                "Topic" : "Weather/{{this.Location}}"
+              },
+              "connectionName" : "i3XLocationTracker_MQTT"
+            }
+          },
+          "attributes" : [ {
+            "name" : "Time",
+            "expression" : {
+              "type" : "Reference",
+              "reference" : {
+                "type" : "Input",
+                "name" : "Topic",
+                "path" : ".WeatherForecast[0].Time",
+                "params" : {
+                  "Topic" : null
+                },
+                "connectionName" : "i3XLocationTracker_MQTT"
+              }
+            }
+          }, {
+            "name" : "Temperature",
+            "expression" : {
+              "type" : "Reference",
+              "reference" : {
+                "type" : "Input",
+                "name" : "Topic",
+                "path" : ".WeatherForecast[0].Temperature",
+                "params" : {
+                  "Topic" : null
+                },
+                "connectionName" : "i3XLocationTracker_MQTT"
+              }
+            }
+          }, {
+            "name" : "WindSpeed",
+            "expression" : {
+              "type" : "Reference",
+              "reference" : {
+                "type" : "Input",
+                "name" : "Topic",
+                "path" : ".WeatherForecast[0].WindSpeed",
+                "params" : {
+                  "Topic" : null
+                },
+                "connectionName" : "i3XLocationTracker_MQTT"
+              }
+            }
+          }, {
+            "name" : "WindDirection",
+            "expression" : {
+              "type" : "Reference",
+              "reference" : {
+                "type" : "Input",
+                "name" : "Topic",
+                "path" : ".WeatherForecast[0].WindDirection",
+                "params" : {
+                  "Topic" : null
+                },
+                "connectionName" : "i3XLocationTracker_MQTT"
+              }
+            }
+          }, {
+            "name" : "Forecast",
+            "expression" : {
+              "type" : "Reference",
+              "reference" : {
+                "type" : "Input",
+                "name" : "Topic",
+                "path" : ".WeatherForecast[0].Forecast",
+                "params" : {
+                  "Topic" : null
+                },
+                "connectionName" : "i3XLocationTracker_MQTT"
+              }
+            }
+          } ]
+        } ],
+        "parameters" : {
+          "type" : "inline",
+          "model" : {
+            "name" : "params",
+            "tags" : [ ],
+            "attributes" : [ {
+              "attributeType" : "Internal",
+              "name" : "Location",
+              "nullable" : false,
+              "required" : false,
+              "array" : false,
+              "defaultValue" : "Boston",
+              "internalType" : {
+                "variant" : "String"
+              }
+            } ],
+            "modelVersion" : ""
+          }
+        }
+      }, {
+        "name" : "Position_Instance",
+        "tags" : [ "WeatherPlot" ],
+        "model" : "Position",
+        "rootValueAs" : "Object",
+        "template" : {
+          "type" : "Off"
+        },
+        "executeMode" : "V4",
+        "initExpression" : "",
+        "attributes" : [ {
+          "name" : "Latitude",
+          "expression" : {
+            "type" : "JavaScript",
+            "expression" : "return {{this.Latitude}};"
+          }
+        }, {
+          "name" : "Longitude",
+          "expression" : {
+            "type" : "JavaScript",
+            "expression" : "return {{this.Longitude}};"
+          }
+        } ],
+        "parameters" : {
+          "type" : "inline",
+          "model" : {
+            "name" : "params",
+            "tags" : [ ],
+            "attributes" : [ {
+              "attributeType" : "Internal",
+              "name" : "Latitude",
+              "nullable" : false,
+              "required" : false,
+              "array" : false,
+              "internalType" : {
+                "variant" : "String"
+              }
+            }, {
+              "attributeType" : "Internal",
+              "name" : "Longitude",
+              "nullable" : false,
+              "required" : false,
+              "array" : false,
+              "internalType" : {
+                "variant" : "String"
+              }
+            } ],
+            "modelVersion" : ""
+          }
+        }
+      } ]
+    },
+    "pipelines" : [ {
+      "name" : "GetHourlyForecast",
+      "tags" : [ "WeatherPlot" ],
+      "inputStages" : [ "SmartQuery" ],
+      "stages" : [ {
+        "name" : "ReadURL",
+        "display" : {
+          "position" : {
+            "x" : 1140,
+            "y" : 0
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".ReadConfig",
+          "failureOutputs" : [ ],
+          "reference" : {
+            "type" : "Input",
+            "name" : "ForecastURL",
+            "path" : "",
+            "params" : {
+              "Long" : "{{event.value.Position.Longitude}}",
+              "Lat" : "{{event.value.Position.Latitude}}"
+            },
+            "connectionName" : "Weather_RestAPI"
+          },
+          "handleGoodNoData" : false,
+          "goodNoDataOutputs" : [ ]
+        },
+        "outputs" : [ "Grids" ]
+      }, {
+        "name" : "Weather_MQTT",
+        "display" : {
+          "position" : {
+            "x" : 5894,
+            "y" : 0
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".DynamicWriteConfig",
+          "failureOutputs" : [ ],
+          "connectionReference" : "{{Connection.Weather_MQTT}}",
+          "eventPath" : "",
+          "connectionType" : "mqtt",
+          "qualifier" : {
+            "qos" : 0,
+            "namedRoot" : false,
+            "retained" : true,
+            "breakupArrays" : false,
+            "topic" : "{{event.metadata.breakupPath}}",
+            "filterList" : [ "_model", "_timestamp" ]
+          },
+          "qualifierExpression" : "",
+          "writeReturn" : "completion"
+        },
+        "outputs" : [ ]
+      }, {
+        "name" : "PeriodsToTop",
+        "display" : {
+          "position" : {
+            "x" : 3840,
+            "y" : 0
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".JavaScriptTransformConfig",
+          "transformExpression" : "stage.setValue(event.metadata.Periods.properties.periods);"
+        },
+        "outputs" : [ "ForEach" ]
+      }, {
+        "name" : "Properties",
+        "display" : {
+          "position" : {
+            "x" : 2490,
+            "y" : 0
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".AttributeFilterConfig",
+          "filterOption" : "exclude",
+          "filterList" : [ {
+            "filterType" : "exactPathFilter",
+            "filterText" : "properties.periods"
+          } ],
+          "retainAsMetadata" : true,
+          "metadataKey" : "Periods"
+        },
+        "outputs" : [ "ModelCurrentWeather" ]
+      }, {
+        "name" : "ModelCurrentWeather",
+        "display" : {
+          "position" : {
+            "x" : 2940,
+            "y" : 0
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".ModelConfig",
+          "model" : "WeatherPeriod",
+          "objectName" : "",
+          "initExpression" : "",
+          "attributes" : [ {
+            "name" : "Time",
+            "expression" : {
+              "type" : "JavaScript",
+              "expression" : "return event.metadata.Periods.properties.periods[0].startTime;"
+            }
+          }, {
+            "name" : "Temperature",
+            "expression" : {
+              "type" : "JavaScript",
+              "expression" : "return event.metadata.Periods.properties.periods[0].temperature;"
+            }
+          }, {
+            "name" : "WindSpeed",
+            "expression" : {
+              "type" : "JavaScript",
+              "expression" : "return event.metadata.Periods.properties.periods[0].windSpeed;"
+            }
+          }, {
+            "name" : "WindDirection",
+            "expression" : {
+              "type" : "JavaScript",
+              "expression" : "return event.metadata.Periods.properties.periods[0].windDirection;"
+            }
+          }, {
+            "name" : "Forecast",
+            "expression" : {
+              "type" : "JavaScript",
+              "expression" : "return event.metadata.Periods.properties.periods[0].shortForecast;"
+            }
+          } ],
+          "expandArray" : false
+        },
+        "outputs" : [ "CurrentWeather" ]
+      }, {
+        "name" : "Weather",
+        "display" : {
+          "position" : {
+            "x" : 5440,
+            "y" : 0
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".ModelConfig",
+          "model" : "Weather",
+          "objectName" : "",
+          "initExpression" : "",
+          "attributes" : [ {
+            "name" : "CurrentWeather",
+            "expression" : {
+              "type" : "PipelineStageReference",
+              "stageReference" : "event.metadata.CurrentWeather"
+            },
+            "attributes" : [ {
+              "name" : "Time",
+              "expression" : {
+                "type" : "PipelineStageReference",
+                "stageReference" : ""
+              }
+            }, {
+              "name" : "Temperature",
+              "expression" : {
+                "type" : "PipelineStageReference",
+                "stageReference" : ""
+              }
+            }, {
+              "name" : "WindSpeed",
+              "expression" : {
+                "type" : "PipelineStageReference",
+                "stageReference" : ""
+              }
+            }, {
+              "name" : "WindDirection",
+              "expression" : {
+                "type" : "PipelineStageReference",
+                "stageReference" : ""
+              }
+            }, {
+              "name" : "Forecast",
+              "expression" : {
+                "type" : "PipelineStageReference",
+                "stageReference" : ""
+              }
+            } ]
+          }, {
+            "name" : "WeatherForecast",
+            "expression" : {
+              "type" : "PipelineStageReference",
+              "stageReference" : "event.value"
+            },
+            "attributes" : [ {
+              "name" : "Time",
+              "expression" : {
+                "type" : "PipelineStageReference",
+                "stageReference" : ""
+              }
+            }, {
+              "name" : "Temperature",
+              "expression" : {
+                "type" : "PipelineStageReference",
+                "stageReference" : ""
+              }
+            }, {
+              "name" : "WindSpeed",
+              "expression" : {
+                "type" : "PipelineStageReference",
+                "stageReference" : ""
+              }
+            }, {
+              "name" : "WindDirection",
+              "expression" : {
+                "type" : "PipelineStageReference",
+                "stageReference" : ""
+              }
+            }, {
+              "name" : "Forecast",
+              "expression" : {
+                "type" : "PipelineStageReference",
+                "stageReference" : ""
+              }
+            } ]
+          } ],
+          "expandArray" : false
+        },
+        "outputs" : [ "Weather_MQTT" ]
+      }, {
+        "name" : "ForEach",
+        "display" : {
+          "position" : {
+            "x" : 4290,
+            "y" : -105
+          },
+          "size" : {
+            "width" : 1000,
+            "height" : 300
+          },
+          "metadata" : { }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".ForEachLoopConfig",
+          "failureOutputs" : [ ],
+          "loopOutputs" : [ "ModelWeatherForcast" ],
+          "stageTimeout" : {
+            "duration" : 30,
+            "units" : "Seconds"
+          }
+        },
+        "outputs" : [ "Weather" ]
+      }, {
+        "name" : "Locations",
+        "display" : {
+          "position" : {
+            "x" : 690,
+            "y" : 0
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".BreakupConfig",
+          "breakupType" : "object",
+          "depth" : 2
+        },
+        "outputs" : [ "ReadURL" ]
+      }, {
+        "name" : "ReadForecast",
+        "display" : {
+          "position" : {
+            "x" : 2040,
+            "y" : 0
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".ReadConfig",
+          "failureOutputs" : [ ],
+          "reference" : {
+            "type" : "Input",
+            "name" : "HourlyForecast",
+            "path" : "",
+            "params" : {
+              "gridX" : "{{event.value.properties.gridX}}",
+              "gridY" : "{{event.value.properties.gridY}}",
+              "gridId" : "{{event.value.properties.gridId}}"
+            },
+            "connectionName" : "Weather_RestAPI"
+          },
+          "handleGoodNoData" : false,
+          "goodNoDataOutputs" : [ ]
+        },
+        "outputs" : [ "Properties" ]
+      }, {
+        "name" : "SmartQuery",
+        "display" : {
+          "position" : {
+            "x" : 240,
+            "y" : 0
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".SmartQueryConfig",
+          "query" : {
+            "from" : [ "Weather.*.Position.**" ],
+            "where" : "",
+            "select" : {
+              "what" : [ "value", "path", "name", "model", "timestamp" ],
+              "as" : "Hierarchy",
+              "delim" : "\\"
+            }
+          },
+          "breakup" : false,
+          "handleGoodNoData" : false,
+          "goodNoDataOutputs" : [ ]
+        },
+        "outputs" : [ "Locations" ]
+      }, {
+        "name" : "Grids",
+        "display" : {
+          "position" : {
+            "x" : 1590,
+            "y" : 0
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".AttributeFilterConfig",
+          "filterOption" : "include",
+          "filterList" : [ {
+            "filterType" : "exactPathFilter",
+            "filterText" : "properties.gridId"
+          }, {
+            "filterType" : "exactPathFilter",
+            "filterText" : "properties.gridX"
+          }, {
+            "filterType" : "exactPathFilter",
+            "filterText" : "properties.gridY"
+          } ],
+          "retainAsMetadata" : false,
+          "metadataKey" : "filtered"
+        },
+        "outputs" : [ "ReadForecast" ]
+      }, {
+        "name" : "CurrentWeather",
+        "display" : {
+          "position" : {
+            "x" : 3390,
+            "y" : 0
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".AttributeFilterConfig",
+          "filterOption" : "exclude",
+          "filterList" : [ {
+            "filterType" : "exactPathFilter",
+            "filterText" : "Time"
+          }, {
+            "filterType" : "exactPathFilter",
+            "filterText" : "Temperature"
+          }, {
+            "filterType" : "exactPathFilter",
+            "filterText" : "WindSpeed"
+          }, {
+            "filterType" : "exactPathFilter",
+            "filterText" : "WindDirection"
+          }, {
+            "filterType" : "exactPathFilter",
+            "filterText" : "Forecast"
+          } ],
+          "retainAsMetadata" : true,
+          "metadataKey" : "CurrentWeather"
+        },
+        "outputs" : [ "PeriodsToTop" ]
+      }, {
+        "name" : "ModelWeatherForcast",
+        "display" : {
+          "position" : {
+            "x" : 200,
+            "y" : 105
+          },
+          "metadata" : {
+            "parent" : "ForEach"
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".ModelConfig",
+          "model" : "WeatherPeriod",
+          "objectName" : "",
+          "initExpression" : "",
+          "attributes" : [ {
+            "name" : "Time",
+            "expression" : {
+              "type" : "JavaScript",
+              "expression" : "return event.value.startTime;"
+            }
+          }, {
+            "name" : "Temperature",
+            "expression" : {
+              "type" : "JavaScript",
+              "expression" : "return event.value.temperature;"
+            }
+          }, {
+            "name" : "WindSpeed",
+            "expression" : {
+              "type" : "JavaScript",
+              "expression" : "return event.value.windSpeed;"
+            }
+          }, {
+            "name" : "WindDirection",
+            "expression" : {
+              "type" : "JavaScript",
+              "expression" : "return event.value.windDirection;"
+            }
+          }, {
+            "name" : "Forecast",
+            "expression" : {
+              "type" : "JavaScript",
+              "expression" : "return event.value.shortForecast;"
+            }
+          } ],
+          "expandArray" : false
+        },
+        "outputs" : [ "Return" ]
+      }, {
+        "name" : "Return",
+        "display" : {
+          "position" : {
+            "x" : 650,
+            "y" : 105
+          },
+          "metadata" : {
+            "parent" : "ForEach"
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".ReturnConfig"
+        },
+        "outputs" : [ ]
+      } ],
+      "trackActivity" : false,
+      "queueSize" : 10000,
+      "triggers" : [ {
+        "name" : "CronTrigger",
+        "display" : {
+          "position" : {
+            "x" : -450,
+            "y" : 0
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".TriggerCron",
+          "enabled" : true,
+          "logging" : "on",
+          "schedule" : "15 * * * *",
+          "timezone" : "local"
+        }
+      }, {
+        "name" : "PolledTrigger",
+        "display" : {
+          "position" : {
+            "x" : -419,
+            "y" : 172
+          }
+        },
+        "description" : "",
+        "config" : {
+          "type" : ".TriggerPolled",
+          "enabled" : true,
+          "interval" : {
+            "duration" : 1,
+            "units" : "Days"
+          },
+          "mode" : "interval"
+        }
+      } ],
+      "errorHandler" : {
+        "type" : "default"
+      }
+    } ],
+    "tags" : [ {
+      "name" : "WeatherPlot"
+    } ],
+    "functions" : [ ],
+    "namespace" : [ {
+      "type" : "local",
+      "id" : "282b5110-29fe-4cce-9f86-0f1c48d4ecff",
+      "name" : "Weather",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Empty"
+      }
+    }, {
+      "type" : "local",
+      "id" : "5f79adce-1cdb-4518-88fd-f1b47103c255",
+      "name" : "Boston",
+      "parentNamespaceId" : "282b5110-29fe-4cce-9f86-0f1c48d4ecff",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Empty"
+      }
+    }, {
+      "type" : "local",
+      "id" : "e12f7aa6-f363-4716-96ce-4de4c47b9882",
+      "name" : "Position",
+      "parentNamespaceId" : "5f79adce-1cdb-4518-88fd-f1b47103c255",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Position_Instance",
+        "path" : "",
+        "params" : {
+          "Latitude" : "42.3602",
+          "Longitude" : "-71.055"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "6e6b1f4b-603b-4604-b406-11e386e313d7",
+      "name" : "Current",
+      "parentNamespaceId" : "5f79adce-1cdb-4518-88fd-f1b47103c255",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Current_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Boston"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "455f5cb7-3f36-400c-9cf0-cca38db23a77",
+      "name" : "Forecast",
+      "parentNamespaceId" : "5f79adce-1cdb-4518-88fd-f1b47103c255",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Forecast_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Boston"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "b0b4bb7c-8736-4222-8928-46778c94faf3",
+      "name" : "Fairbanks",
+      "parentNamespaceId" : "282b5110-29fe-4cce-9f86-0f1c48d4ecff",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Empty"
+      }
+    }, {
+      "type" : "local",
+      "id" : "e2a86f2e-9c24-4bea-8e6e-fdbf78e5bb63",
+      "name" : "Position",
+      "parentNamespaceId" : "b0b4bb7c-8736-4222-8928-46778c94faf3",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Position_Instance",
+        "path" : "",
+        "params" : {
+          "Latitude" : "64.8378",
+          "Longitude" : "-147.7164"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "5e4aee90-cbff-42db-a31f-335d2b49b911",
+      "name" : "Current",
+      "parentNamespaceId" : "b0b4bb7c-8736-4222-8928-46778c94faf3",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Current_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Fairbanks"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "c72e042c-5c8c-453f-8ec1-1f0fac956b99",
+      "name" : "Forecast",
+      "parentNamespaceId" : "b0b4bb7c-8736-4222-8928-46778c94faf3",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Forecast_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Fairbanks"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "5111d2f3-f23c-4b21-adf8-f9302218f4cf",
+      "name" : "Hollywood",
+      "parentNamespaceId" : "282b5110-29fe-4cce-9f86-0f1c48d4ecff",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Empty"
+      }
+    }, {
+      "type" : "local",
+      "id" : "55360b5e-aac5-45be-a632-6650a51b9c6c",
+      "name" : "Position",
+      "parentNamespaceId" : "5111d2f3-f23c-4b21-adf8-f9302218f4cf",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Position_Instance",
+        "path" : "",
+        "params" : {
+          "Latitude" : "34.0934761",
+          "Longitude" : "-118.3349617"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "83a8f1fd-9182-410f-a0d7-dade9fb76318",
+      "name" : "Current",
+      "parentNamespaceId" : "5111d2f3-f23c-4b21-adf8-f9302218f4cf",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Current_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Hollywood"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "5fe21b9b-03ab-47f2-9278-7cc7a73057bc",
+      "name" : "Forecast",
+      "parentNamespaceId" : "5111d2f3-f23c-4b21-adf8-f9302218f4cf",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Forecast_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Hollywood"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "6ec3b689-ee5c-41e9-bf19-d91490ecbee4",
+      "name" : "MtWashington",
+      "parentNamespaceId" : "282b5110-29fe-4cce-9f86-0f1c48d4ecff",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Empty"
+      }
+    }, {
+      "type" : "local",
+      "id" : "de726d98-44b2-4579-9957-3566076df22f",
+      "name" : "Position",
+      "parentNamespaceId" : "6ec3b689-ee5c-41e9-bf19-d91490ecbee4",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Position_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "MtWashington",
+          "Latitude" : "44.2707",
+          "Longitude" : "-71.3032"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "bd8b3cdd-023f-4939-aa78-e31f52af10e5",
+      "name" : "Current",
+      "parentNamespaceId" : "6ec3b689-ee5c-41e9-bf19-d91490ecbee4",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Current_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "MtWashington"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "3326c0bd-ee54-4638-9d60-01a32c37c986",
+      "name" : "Forecast",
+      "parentNamespaceId" : "6ec3b689-ee5c-41e9-bf19-d91490ecbee4",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Forecast_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "MtWashington"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "eabdacfe-00dd-4155-b38e-d8776a09dc40",
+      "name" : "Pittsburgh",
+      "parentNamespaceId" : "282b5110-29fe-4cce-9f86-0f1c48d4ecff",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Empty"
+      }
+    }, {
+      "type" : "local",
+      "id" : "76dbe7fd-52f1-48e4-8c07-e8d3371d2021",
+      "name" : "Position",
+      "parentNamespaceId" : "eabdacfe-00dd-4155-b38e-d8776a09dc40",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Position_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Pittsburgh",
+          "Latitude" : "40.4416",
+          "Longitude" : "-80.0109"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "a0811846-4e5a-4f0a-bffe-622d7505bf91",
+      "name" : "Current",
+      "parentNamespaceId" : "eabdacfe-00dd-4155-b38e-d8776a09dc40",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Current_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Pittsburgh"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "98d9295e-147b-4eb4-bc78-af251ce54bcb",
+      "name" : "Forecast",
+      "parentNamespaceId" : "eabdacfe-00dd-4155-b38e-d8776a09dc40",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Forecast_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Pittsburgh"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "51e6b7f4-46de-4917-9985-948b369d333e",
+      "name" : "Portland",
+      "parentNamespaceId" : "282b5110-29fe-4cce-9f86-0f1c48d4ecff",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Empty"
+      }
+    }, {
+      "type" : "local",
+      "id" : "8e8b4c9e-f614-44b3-8bf5-1d56e7d9b3c8",
+      "name" : "Position",
+      "parentNamespaceId" : "51e6b7f4-46de-4917-9985-948b369d333e",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Position_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : null,
+          "Latitude" : "43.6602",
+          "Longitude" : "-70.2485"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "23acfdad-5a26-43b8-b7f3-7572356de98b",
+      "name" : "Current",
+      "parentNamespaceId" : "51e6b7f4-46de-4917-9985-948b369d333e",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Current_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Portland"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "13a2d4ad-0ceb-403f-86bb-1285f9058897",
+      "name" : "Forecast",
+      "parentNamespaceId" : "51e6b7f4-46de-4917-9985-948b369d333e",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Forecast_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Portland"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "855686e6-5236-492e-8b4e-c9f40c0cad8d",
+      "name" : "Savannah",
+      "parentNamespaceId" : "282b5110-29fe-4cce-9f86-0f1c48d4ecff",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Empty"
+      }
+    }, {
+      "type" : "local",
+      "id" : "7a5b762e-5db0-46d5-be3b-1834d224d06c",
+      "name" : "Position",
+      "parentNamespaceId" : "855686e6-5236-492e-8b4e-c9f40c0cad8d",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Position_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Savannah",
+          "Latitude" : "32.0525",
+          "Longitude" : "-81.1025"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "88a43be5-3823-4069-a983-0c89d87a1137",
+      "name" : "Current",
+      "parentNamespaceId" : "855686e6-5236-492e-8b4e-c9f40c0cad8d",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Current_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Savannah"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "9b0c2158-5eb6-47ad-9664-7d9546e60c78",
+      "name" : "Forecast",
+      "parentNamespaceId" : "855686e6-5236-492e-8b4e-c9f40c0cad8d",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Forecast_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Savannah"
+        }
+      }
+    } ],
+    "lookupMap" : [ ],
+    "servers" : {
+      "i3x" : {
+        "historyReadPipeline" : {
+          "type" : "Pipeline",
+          "name" : "i3XHistoryReads",
+          "path" : "",
+          "params" : { }
+        },
+        "writePipeline" : {
+          "type" : "Pipeline",
+          "name" : "i3XWrites_MQTTTopic",
+          "path" : "",
+          "params" : { }
+        }
+      },
+      "mcp" : {
+        "tools" : [ ]
+      },
+      "rest" : {
+        "endpoints" : [ ]
+      }
+    }
+  },
+  "network" : {
+    "version" : 0,
+    "groups" : [ ],
+    "hubs" : [ ]
+  },
+  "accessControl" : {
+    "apiKeys" : [ ],
+    "version" : 0,
+    "roles" : [ {
+      "name" : "admin",
+      "policyVersion" : 3,
+      "claims" : [ {
+        "resources" : [ "*" ],
+        "actions" : [ "*" ]
+      } ],
+      "aliases" : [ ]
+    }, {
+      "name" : "default",
+      "policyVersion" : 3,
+      "claims" : [ {
+        "resources" : [ "*" ],
+        "actions" : [ "read" ]
+      }, {
+        "resources" : [ "connection", "instance", "pipeline" ],
+        "actions" : [ "*" ]
+      } ],
+      "aliases" : [ ]
+    } ],
+    "users" : [ {
+      "name" : "administrator",
+      "credentials" : {
+        "salt" : "Xg7Gv3N59564R+9J9VkrOA==",
+        "hashedPassword" : "CwarEYPHfmlxcDidlqtrotYEypd5pnR8e9azegRJN8KATLmqeC1iOsWr2m/9vxkss0FvnIV4SsXN7tm3zhRzTA=="
+      },
+      "policyVersion" : 3,
+      "roles" : [ "admin" ],
+      "claims" : [ ]
+    } ]
+  },
+  "system" : {
+    "version" : 0,
+    "variables" : [ ],
+    "secrets" : [ ],
+    "certificates" : [ ],
+    "settings" : {
+      "version" : 3,
+      "directories" : { },
+      "api" : {
+        "sessionTimeout" : {
+          "duration" : 8,
+          "units" : "Hours"
+        },
+        "authenticationPreference" : "STAY_LOGGED_IN",
+        "allowedOrigins" : [ ]
+      },
+      "configuration" : {
+        "scheme" : "http",
+        "schemeCertificate" : {
+          "vault" : "Local",
+          "name" : "ssl-certificate-private-key"
+        },
+        "port" : 45245,
+        "centralConfig" : false,
+        "autoSaveIntervalSeconds" : 60,
+        "backupCopies" : 50,
+        "highByteNamespace" : "disabled",
+        "hubName" : ""
+      },
+      "hbMqttBroker" : {
+        "enabled" : true,
+        "allowAnonymous" : true,
+        "endpoints" : [ {
+          "hostname" : "0.0.0.0",
+          "port" : 1885,
+          "useSSL" : false,
+          "certificateKeyAlias" : {
+            "vault" : "",
+            "name" : ""
+          },
+          "protocol" : "mqtt.tcp"
+        }, {
+          "hostname" : "0.0.0.0",
+          "port" : 1886,
+          "useSSL" : false,
+          "certificateKeyAlias" : {
+            "vault" : "",
+            "name" : ""
+          },
+          "protocol" : "mqtt.ws"
+        } ]
+      },
+      "httpServer" : {
+        "hostname" : "0.0.0.0",
+        "port" : 8885,
+        "useHttps" : false,
+        "schemeCertificate" : {
+          "vault" : "",
+          "name" : ""
+        },
+        "allowAnonymous" : false,
+        "authenticationModes" : [ "API_KEY", "LOGIN" ],
+        "oauth" : {
+          "issuer" : "",
+          "audiences" : [ ],
+          "usernameClaim" : "sub",
+          "rolesClaim" : "groups",
+          "requiredScopes" : [ ],
+          "clockSkewSeconds" : 60
+        }
+      },
+      "serversConfig" : {
+        "i3xServer" : {
+          "enabled" : true
+        },
+        "mcpServer" : {
+          "enabled" : true,
+          "configTools" : "enabled",
+          "toolRefreshPeriod" : {
+            "duration" : 5,
+            "units" : "Minutes"
+          },
+          "auditToolCalls" : true
+        },
+        "restDataServer" : {
+          "enabled" : true,
+          "auditEndpointCalls" : true
+        }
+      },
+      "log" : {
+        "debugLogging" : "NONE",
+        "fileSizeMB" : 100,
+        "logAuditEvents" : false
+      },
+      "redundancy" : {
+        "backup" : {
+          "enabled" : false,
+          "primary" : {
+            "uri" : "",
+            "pingIntervalSeconds" : 10,
+            "pingAttempts" : 1,
+            "pingRequestTimeoutSeconds" : 10
+          }
+        }
+      },
+      "expressionEngine" : {
+        "allowExpressionEval" : false,
+        "allowEnvironmentVariables" : false,
+        "expressionEngineTimeoutSeconds" : 10,
+        "hubBindingName" : "hub",
+        "allowExpressionImports" : false
+      },
+      "backup" : {
+        "mode" : "disabled",
+        "cronSchedule" : "0 3 * * *",
+        "repo" : {
+          "type" : "git",
+          "name" : "HubBackup",
+          "uri" : "",
+          "author" : "",
+          "email" : "",
+          "auth" : {
+            "type" : "none"
+          }
+        },
+        "branch" : "",
+        "deployFile" : ""
+      }
+    }
+  }
+}

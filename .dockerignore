@@ -1,0 +1,17 @@
+# Keep the build context small and deterministic.
+**/bin/
+**/obj/
+.git/
+.gitignore
+.env
+.vs/
+.vscode/
+*.pdb
+*.log
+Dockerfile
+compose.yaml
+README.md
+screenshot.png
+CHAT_LOG.*
+chatlog_preview.png
+intelligencehub-deployment_WeatherPlot.json

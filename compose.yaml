@@ -1,0 +1,52 @@
+# To change a port or the deployment settings file, set its variable in a file named .env beside
+# this one, such as PORT=5087 or HIGHBYTE_DEPLOYMENT_FILE_NAME=my-deployment.json. See .env.example.
+services:
+  weatherplot:
+    build: .
+    image: weatherplot
+    container_name: weatherplot
+    ports:
+      - "${PORT:-5086}:5086"
+    environment:
+      # The default Base URL, until the user saves one on the Connection panel.
+      I3X_BASE_URL: "http://host.docker.internal:${HIGHBYTE_DATA_PORT:-8885}"
+    volumes:
+      - data:/data
+    extra_hosts:
+      # Docker Desktop provides this name already; Docker on Linux needs it added.
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  # Copies the HighByte deployment file into the hub's volume, then exits. The hub starts after it.
+  # No restart policy: the copy stays in the volume, and the hub depends on this completing.
+  highbyte-settings:
+    image: highbyte/intelligence-hub
+    container_name: highbyte-settings
+    network_mode: none
+    entrypoint: ["cp", "/${HIGHBYTE_DEPLOYMENT_FILE_NAME:-intelligencehub-deployment_WeatherPlot.json}", "/usr/local/highbyte/appData/"]
+    volumes:
+      - "./${HIGHBYTE_DEPLOYMENT_FILE_NAME:-intelligencehub-deployment_WeatherPlot.json}:/${HIGHBYTE_DEPLOYMENT_FILE_NAME:-intelligencehub-deployment_WeatherPlot.json}:ro"
+      - hb_vol:/usr/local/highbyte/appData
+
+  highbyte:
+    image: highbyte/intelligence-hub
+    container_name: highbyte
+    depends_on:
+      highbyte-settings:
+        condition: service_completed_successfully
+    ports:
+      - "${HIGHBYTE_CONFIG_PORT:-45245}:45245"
+      - "${HIGHBYTE_MQTT_PORT:-1885}:1885"
+      - "${HIGHBYTE_DATA_PORT:-8885}:8885"
+    environment:
+      ACCEPT_EULA: "Y"
+      # Applied on every start: replaces the hub's configuration with the one from HighBytePublic.
+      HIGHBYTE_DEPLOYMENT_FILE: "/usr/local/highbyte/appData/${HIGHBYTE_DEPLOYMENT_FILE_NAME:-intelligencehub-deployment_WeatherPlot.json}"
+    volumes:
+      - hb_vol:/usr/local/highbyte/appData
+    restart: unless-stopped
+
+volumes:
+  data:
+  hb_vol:
+    name: hb_vol

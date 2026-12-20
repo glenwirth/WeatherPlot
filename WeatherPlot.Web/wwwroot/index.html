@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1c1e26">
+  <title>WeatherPlot</title>
+  <link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+  <main class="app">
+    <section class="panel" id="connectionPanel">
+      <h2>HighByte i3x Connection</h2>
+      <div class="row">
+        <label>Base URL:
+          <input id="baseUrl" class="w-xl" spellcheck="false"
+                 title="Your Intelligence Hub server, such as http://localhost:8885; the login and i3X paths are added to it">
+        </label>
+        <label>Username:
+          <input id="username" class="w-m" autocomplete="off" autocapitalize="none" spellcheck="false"
+                 title="Your Intelligence Hub username">
+        </label>
+        <label>Password:
+          <input id="password" type="password" class="w-l" autocomplete="off"
+                 title="Your Intelligence Hub password; leave blank if the server has no login">
+        </label>
+        <button id="connect">Connect</button>
+      </div>
+    </section>
+
+    <section class="panel" id="controls">
+      <h2>Controls</h2>
+      <div class="row">
+        <button id="refresh" disabled>Refresh</button>
+        <label><input type="checkbox" id="showTemp" checked> Temperature</label>
+        <label><input type="checkbox" id="showWind" checked> Wind Speed</label>
+        <label class="dropdown-anchor">
+          Location:
+          <button id="locButton" class="dropdown-btn" disabled>All locations ▼</button>
+        </label>
+        <button id="resetZoom" disabled title="Restore the full time range">Reset Zoom</button>
+        <button id="exportPdf" disabled title="Save the current chart view as a PDF using the browser's print dialog">Export PDF</button>
+      </div>
+    </section>
+
+    <!-- Multi-select popup over the Location button -->
+    <div id="locPopup" class="popup" hidden>
+      <div class="popup-head">
+        <button id="selectAll" type="button" class="sel-all">Select All</button>
+        <button id="unselectAll" type="button" class="unsel-all">Unselect All</button>
+      </div>
+      <ul id="locList" class="check-list"></ul>
+    </div>
+
+    <p id="status" class="muted status" role="status">Not connected.</p>
+
+    <section class="chart-panel">
+      <div class="chart-wrap">
+        <canvas id="chart" role="img"
+                aria-label="Dual-axis chart of hourly temperature (°F, solid lines) and wind speed (mph, dashed lines) for each selected location."></canvas>
+        <div id="tooltip" class="tooltip" hidden></div>
+      </div>
+    </section>
+
+    <footer class="muted footer">
+      <span id="dataSource"></span>
+    </footer>
+  </main>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
