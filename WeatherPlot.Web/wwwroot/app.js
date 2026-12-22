@@ -9,7 +9,9 @@ const PAD_LEFT = 60;      // room for temperature axis labels
 const PAD_RIGHT = 60;     // room for wind axis labels (when wind is on)
 const PAD_TOP = 40;       // room for title + subtitle
 const PAD_BOTTOM = 50;    // room for time axis labels
-const LEGEND_W = 210;     // legend panel on the right, inside the chart canvas
+const LEGEND_W_DESKTOP = 210;    // legend panel, right side, inside the chart canvas
+const LEGEND_W_MOBILE = 0;       // no in-canvas legend below this width
+const MOBILE_WIDTH_PX = 560;     // canvas-width breakpoint for shrinking/hiding the legend
 
 const el = (id) => document.getElementById(id);
 
@@ -45,7 +47,15 @@ async function init() {
   canvas.addEventListener('mousemove', onCanvasMouseMove);
   canvas.addEventListener('mouseleave', () => { hover = null; hideTooltip(); draw(); });
   canvas.addEventListener('wheel', onCanvasWheel, { passive: false });
+  canvas.addEventListener('touchstart', onCanvasTouchStart, { passive: false });
+  canvas.addEventListener('touchmove',  onCanvasTouchMove,  { passive: false });
+  canvas.addEventListener('touchend',   onCanvasTouchEnd,   { passive: false });
+  canvas.addEventListener('touchcancel', onCanvasTouchEnd,  { passive: false });
   window.addEventListener('resize', draw);
+  // Dismiss the sticky tap-tooltip when the user taps anywhere outside the chart.
+  document.addEventListener('touchstart', (e) => {
+    if (!canvas.contains(e.target) && hover) { hover = null; hideTooltip(); draw(); }
+  }, { passive: true });
 
   await loadSettings();
   // Try an opportunistic refresh if a password is already saved — gets the user to the chart in one click.
@@ -285,8 +295,10 @@ function draw() {
               (zoom ? '   [zoomed]' : '');
   ctx.fillText(sub, 10, 36);
 
-  // Plot rectangle
-  const rightPad = LEGEND_W + (showWind ? PAD_RIGHT : 10);
+  // Plot rectangle. The in-canvas legend shrinks and ultimately disappears on narrow screens
+  // so the plot itself gets enough width to be useful on a phone.
+  const legendW = cssW < MOBILE_WIDTH_PX ? LEGEND_W_MOBILE : LEGEND_W_DESKTOP;
+  const rightPad = legendW + (showWind ? PAD_RIGHT : 10);
   const plotLeft = PAD_LEFT;
   const plotRight = cssW - rightPad;
   const plotTop = PAD_TOP;
@@ -342,8 +354,11 @@ function draw() {
   ctx.restore();
   ctx.setLineDash([]);
 
-  // Legend panel (right of plot, inside the canvas)
-  drawLegend(ctx, plotRight + (showWind ? PAD_RIGHT : 10), plotTop, LEGEND_W - 10, plotBottom - plotTop);
+  // Legend panel (right of plot, inside the canvas). Skipped entirely on narrow screens —
+  // the Location dropdown button in the top toolbar is the primary picker there.
+  if (legendW > 0) {
+    drawLegend(ctx, plotRight + (showWind ? PAD_RIGHT : 10), plotTop, legendW - 10, plotBottom - plotTop);
+  }
 
   // Hover highlight + tooltip
   if (hover) drawHover(ctx);
@@ -536,17 +551,23 @@ function onCanvasWheel(e) {
   const { left, right, xr } = plotRect;
   if (x < left || x > right) return;
   e.preventDefault();
+  zoomAtX(x, e.deltaY < 0 ? 1 / 1.25 : 1.25);
+}
 
+/** Zooms the time axis by `factor` while keeping the moment under `x` (canvas px) fixed. */
+function zoomAtX(x, factor) {
+  if (!plotRect) return;
+  const { left, right, xr } = plotRect;
   const data = dataTimeExtent();
   if (!data) return;
-  const dir = e.deltaY < 0 ? 1 / 1.25 : 1.25;
+
   const rangeMs = xr[1] - xr[0];
-  let newRange = rangeMs * dir;
-  const minMs = 3_600_000;              // 1 hour floor
+  let newRange = rangeMs * factor;
+  const minMs = 3_600_000;
   if (newRange < minMs) newRange = minMs;
   if (newRange > data[1] - data[0]) newRange = data[1] - data[0];
 
-  const frac = (x - left) / (right - left);
+  const frac = Math.max(0, Math.min(1, (x - left) / (right - left)));
   const anchorT = xr[0] + frac * rangeMs;
   let t0 = anchorT - frac * newRange;
   let t1 = t0 + newRange;
@@ -555,6 +576,85 @@ function onCanvasWheel(e) {
   zoom = (t1 - t0 >= data[1] - data[0] - 1) ? null : { t0, t1 };
   el('resetZoom').disabled = !zoom;
   draw();
+}
+
+// ----- Touch: tap-to-show-tooltip + pinch-to-zoom -----
+
+let pinchState = null; // { startDist, startRange: ms, anchorX } while a pinch is active
+
+function touchPoint(t) {
+  const r = el('chart').getBoundingClientRect();
+  return { x: t.clientX - r.left, y: t.clientY - r.top };
+}
+
+function onCanvasTouchStart(e) {
+  if (!plotRect) return;
+  if (e.touches.length === 2) {
+    e.preventDefault();
+    const a = touchPoint(e.touches[0]);
+    const b = touchPoint(e.touches[1]);
+    const dx = a.x - b.x, dy = a.y - b.y;
+    pinchState = {
+      startDist: Math.hypot(dx, dy),
+      startRange: plotRect.xr[1] - plotRect.xr[0],
+      anchorX: (a.x + b.x) / 2,
+    };
+    hover = null; hideTooltip();
+  } else if (e.touches.length === 1) {
+    // Treat a single-touch as a tap-near-point: run the same nearest-point hit test as hover.
+    e.preventDefault();
+    pinchState = null;
+    showTooltipForTouch(e.touches[0]);
+  }
+}
+
+function onCanvasTouchMove(e) {
+  if (!plotRect) return;
+  if (pinchState && e.touches.length === 2) {
+    e.preventDefault();
+    const a = touchPoint(e.touches[0]);
+    const b = touchPoint(e.touches[1]);
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (dist < 10 || pinchState.startDist < 10) return;
+    // Pinch out (dist grows) zooms in; pinch in zooms out. New time range is startRange scaled by
+    // the inverse distance ratio.
+    const factor = pinchState.startDist / dist;
+    // Re-anchor at the current pinch midpoint (lets the user walk the view by moving fingers).
+    const anchorX = (a.x + b.x) / 2;
+    const data = dataTimeExtent();
+    if (!data) return;
+    let newRange = pinchState.startRange * factor;
+    const minMs = 3_600_000;
+    if (newRange < minMs) newRange = minMs;
+    if (newRange > data[1] - data[0]) newRange = data[1] - data[0];
+    const { left, right, xr } = plotRect;
+    const frac = Math.max(0, Math.min(1, (anchorX - left) / (right - left)));
+    const anchorT = xr[0] + frac * (xr[1] - xr[0]);
+    let t0 = anchorT - frac * newRange;
+    let t1 = t0 + newRange;
+    if (t0 < data[0]) { t0 = data[0]; t1 = t0 + newRange; }
+    if (t1 > data[1]) { t1 = data[1]; t0 = t1 - newRange; }
+    zoom = (t1 - t0 >= data[1] - data[0] - 1) ? null : { t0, t1 };
+    el('resetZoom').disabled = !zoom;
+    draw();
+  } else if (!pinchState && e.touches.length === 1) {
+    // Single-finger drag drags the tap tooltip along the data.
+    e.preventDefault();
+    showTooltipForTouch(e.touches[0]);
+  }
+}
+
+function onCanvasTouchEnd(e) {
+  // Any touch end resets pinch; leave the sticky tap tooltip visible until dismissed by a tap
+  // outside the chart (wired up in init()).
+  if (e.touches.length < 2) pinchState = null;
+}
+
+function showTooltipForTouch(touch) {
+  const { x, y } = touchPoint(touch);
+  // Reuse the mouse hit-test logic by faking a MouseEvent-like object.
+  onCanvasMouseMove({ clientX: touch.clientX, clientY: touch.clientY });
+  // onCanvasMouseMove calls canvasPoint(e), which reads the bounding rect too — that's fine.
 }
 
 // ----- Helpers -----

@@ -28,6 +28,10 @@ This brings up three containers:
 
 Open **http://localhost:5086** in a browser, enter your Intelligence Hub username and password on the Connection panel, click **Connect**. The chart loads all locations under the `Weather` root.
 
+### Open it from a phone on the same Wi-Fi
+
+The layout, controls, chart, popup, and tooltip are all responsive and touch-friendly (tap a point for its tooltip, pinch to zoom the time axis). Point your phone's browser at `http://<HOST_LAN_IP>:5086` instead of `localhost` (e.g. `http://192.168.1.50:5086`) — find the host's address with `ipconfig` on Windows or `ip addr` on Linux. Then set the **Base URL** on the Connection panel to that same host IP on port `8885` (e.g. `http://192.168.1.50:8885`); `host.docker.internal` only resolves from inside the container, not from the phone.
+
 ### Overriding defaults
 
 Copy `.env.example` to `.env` and edit any of:

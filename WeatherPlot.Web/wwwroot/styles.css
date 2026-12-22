@@ -1,4 +1,4 @@
-/* Dark-theme layout. Mobile-friendly via flex-wrap on the control row. */
+/* Dark-theme layout. Responsive from phone (~360 px) up to desktop. */
 :root {
   color-scheme: dark;
   --bg: #14161c;
@@ -21,6 +21,8 @@ html, body {
   font-family: Segoe UI, -apple-system, system-ui, Arial, sans-serif;
   font-size: 14px; line-height: 1.4;
 }
+/* Phones with small text often up-scale: make tap targets comfortable regardless. */
+input, button { font-size: inherit; }
 
 .app { display: flex; flex-direction: column; gap: 10px; padding: 10px; min-height: 100vh; }
 
@@ -28,25 +30,30 @@ html, body {
   background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
   padding: 10px 12px;
 }
-.panel h2 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.panel h2 {
+  margin: 0 0 8px; font-size: 12px; color: var(--muted);
+  font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+}
 
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
-.row label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
-.row label input[type="checkbox"] { accent-color: var(--accent); }
+.row > label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.row label input[type="checkbox"] { accent-color: var(--accent); width: 18px; height: 18px; }
 
 input[type=text], input[type=password], input:not([type]) {
   background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;
-  padding: 5px 8px; font: inherit;
+  padding: 7px 9px; font: inherit; min-height: 36px;
 }
 input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.w-m  { width: 10em; }
-.w-l  { width: 16em; }
-.w-xl { width: 22em; }
+/* Max-widths let inputs grow on desktop and shrink on phones (no horizontal scroll). */
+.w-m  { max-width: 10em; }
+.w-l  { max-width: 16em; }
+.w-xl { max-width: 24em; }
+.row > label input { width: 100%; }
 
 button {
   background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 4px;
-  padding: 5px 12px; font: inherit; cursor: pointer;
+  padding: 8px 14px; font: inherit; cursor: pointer; min-height: 36px;
 }
 button:hover:not(:disabled) { background: #2a2f3b; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -59,30 +66,36 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .muted { color: var(--muted); }
 
 .dropdown-anchor { position: relative; }
-.dropdown-btn { min-width: 12em; text-align: left; padding-right: 20px; position: relative; }
+.dropdown-btn { min-width: 12em; max-width: 100%; text-align: left; }
 
 .popup {
   position: absolute; z-index: 20;
   background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
-  min-width: 220px; max-height: 60vh; overflow: auto;
+  min-width: 220px; max-width: calc(100vw - 20px);
+  max-height: 60vh; overflow: auto;
   box-shadow: 0 8px 24px rgba(0,0,0,0.4);
 }
 .popup-head { display: flex; gap: 4px; padding: 6px; border-bottom: 1px solid var(--border); }
-.popup-head button { flex: 1; padding: 6px; font-size: 12px; }
+.popup-head button { flex: 1; padding: 8px; font-size: 13px; min-height: 36px; }
 .sel-all   { background: var(--accent); border-color: var(--accent); color: white; }
 .sel-all:hover:not(:disabled) { background: var(--accent-hover); }
 .unsel-all { background: #45495a; border-color: #45495a; color: white; }
 .unsel-all:hover:not(:disabled) { background: #52576a; }
 .check-list { list-style: none; margin: 0; padding: 4px; }
-.check-list li label { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+.check-list li label {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 8px;              /* Chunky touch targets */
+  border-radius: 4px; cursor: pointer;
+}
 .check-list li label:hover { background: var(--panel2); }
-.check-list input[type="checkbox"] { accent-color: var(--accent); }
+.check-list input[type="checkbox"] { accent-color: var(--accent); width: 20px; height: 20px; }
 
 .chart-panel { flex: 1; display: flex; flex-direction: column; min-height: 420px; }
 .chart-wrap {
   position: relative; flex: 1;
   background: var(--plot-bg); border: 1px solid var(--border); border-radius: 6px;
-  min-height: 400px;
+  min-height: 300px;
+  touch-action: none;             /* We handle pinch/swipe ourselves. */
 }
 #chart { width: 100%; height: 100%; display: block; cursor: crosshair; }
 
@@ -96,10 +109,28 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .tooltip .title { font-weight: 600; margin-bottom: 2px; }
 
-.footer { padding: 4px 2px 0; font-size: 12px; text-align: right; }
+.footer { padding: 4px 2px 0; font-size: 12px; text-align: right; color: var(--muted); }
 
+/* ----- Phone layout (and anything narrow) ------------------------------------
+   Stack the Connection + Controls rows vertically, let inputs fill the width,
+   and give the chart a tighter min height so the toolbar stays reachable. */
+@media (max-width: 640px) {
+  .app { padding: 6px; gap: 6px; }
+  .panel { padding: 8px 10px; }
+  .row { gap: 8px 10px; }
+  .row > label { width: 100%; }
+  .row > label input { width: 100%; max-width: none; }
+  .w-m, .w-l, .w-xl { max-width: none; }
+  .row > label.dropdown-anchor { width: 100%; }
+  .dropdown-btn { width: 100%; }
+  .row > button { flex: 1 1 auto; min-width: 44%; }
+  .chart-panel { min-height: 320px; }
+  .footer { text-align: left; }
+}
+
+/* ----- Print (Export PDF button) ---------------------------------------------
+   Print the chart alone, big, without the controls. */
 @media print {
-  /* Print the chart alone, not the controls. */
   .panel, .popup, .footer, .status { display: none !important; }
   .chart-panel { min-height: auto; }
   .chart-wrap { border: none; height: 70vh; }
