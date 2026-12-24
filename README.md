@@ -132,6 +132,8 @@ WeatherPlot/
 ├── intelligencehub-deployment_WeatherToTRMNL.json Sibling Hub project that pushes NOAA forecasts to a TRMNL ePaper display (see Appendix)
 ├── Weather_Forecast_Dashboard_Plug.zip            TRMNL Private Plugin bundle — "Weather Forecast" screen (settings.yml + full.liquid)
 ├── Wind_Forecast_Dashboard_Plug.zip               TRMNL Private Plugin bundle — "Wind Forecast" screen (settings.yml + full.liquid)
+├── weather_forecast_dashboard.jpg                 Rendered preview of the Weather Forecast plugin as it appears on the TRMNL device
+├── wind_forecast_dashboard.jpg                    Rendered preview of the Wind Forecast plugin as it appears on the TRMNL device
 ├── WeatherPlot.Web/
 │   ├── WeatherPlot.Web.csproj              net8.0 + System.Security.Cryptography.ProtectedData
 │   ├── Program.cs                          Minimal-API endpoints above
@@ -211,7 +213,15 @@ The UUID in the path is the plugin's handle; the keys inside `merge_variables` a
 
 ### The two plugins
 
-This deployment feeds **two different private plugins** on the TRMNL account — each a distinct screen the device cycles to — from a single NOAA pull. Both templates render Highcharts-style ePaper visualisations with a title line suffixed **"— Contextualized using HighByte"**:
+This deployment feeds **two different private plugins** on the TRMNL account — each a distinct screen the device cycles to — from a single NOAA pull. Both templates render Highcharts-style ePaper visualisations with a title line suffixed **"— Contextualized using HighByte"**. Each plugin has a public share link on TRMNL that shows the latest rendered frame:
+
+#### Weather Forecast · [live preview](https://trmnl.com/w/RRp86AvMSF3Xswb4zLrPTVLA)
+
+![Weather Forecast dashboard on a TRMNL ePaper display](weather_forecast_dashboard.jpg)
+
+#### Wind Forecast · [live preview](https://trmnl.com/w/3JiEjcQ4aAmf341ZejJm3ysu)
+
+![Wind Forecast dashboard on a TRMNL ePaper display](wind_forecast_dashboard.jpg)
 
 | Plugin | TRMNL push endpoint (UUID) | HighByte pipeline | What it shows |
 |---|---|---|---|
