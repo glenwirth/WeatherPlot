@@ -3,8 +3,8 @@
 	"repos": [
 		{
 			"type": "git",
-			"uri": "https://github.com/glenwirth/HighBytePublic.git",
-			"name": "HighBytePublic",
+			"uri": "https://github.com/glenwirth/WeatherPlot.git",
+			"name": "WeatherPlot",
 			"author": "Glen WIrth",
 			"email": "glen.wirth@highbyte.com"
 		}
@@ -14,25 +14,7 @@
 			"details": {
 				"type": "git",
 				"deployFile": "intelligencehub-deployment_WeatherPlot.json",
-				"repoName": "HighBytePublic",
-				"ref": "main"
-			},
-			"keyPaths": []
-		},
-		{
-			"details": {
-				"type": "git",
-				"deployFile": "intelligencehub-deployment_WeatherToTRMNL.json",
-				"repoName": "HighBytePublic",
-				"ref": "main"
-			},
-			"keyPaths": []
-		},
-		{
-			"details": {
-				"type": "git",
-				"deployFile": "intelligencehub-deployment_i3XLocationTracker.json",
-				"repoName": "HighBytePublic",
+				"repoName": "WeatherPlot",
 				"ref": "main"
 			},
 			"keyPaths": []
