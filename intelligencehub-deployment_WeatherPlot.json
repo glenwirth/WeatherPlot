@@ -1323,6 +1323,64 @@
       }
     }, {
       "type" : "local",
+      "id" : "0befef8d-df7f-445c-9f35-3649565964e7",
+      "name" : "Louisville",
+      "parentNamespaceId" : "282b5110-29fe-4cce-9f86-0f1c48d4ecff",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Position_Instance",
+        "path" : "",
+        "params" : {
+          "Latitude" : "38.19363669997193",
+          "Longitude" : "-85.76470976072952"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "f2e4b6c0-5059-46bc-b67f-40a1f7faf16a",
+      "name" : "Position",
+      "parentNamespaceId" : "0befef8d-df7f-445c-9f35-3649565964e7",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Position_Instance",
+        "path" : "",
+        "params" : {
+          "Latitude" : "38.1936366",
+          "Longitude" : "-85.7647097"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "f49dbcbe-9522-429e-a0b9-78d9a97e5979",
+      "name" : "Current",
+      "parentNamespaceId" : "0befef8d-df7f-445c-9f35-3649565964e7",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Current_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Louisville"
+        }
+      }
+    }, {
+      "type" : "local",
+      "id" : "84e90b29-0ae9-46c1-bd08-8ae5508169ee",
+      "name" : "Forecast",
+      "parentNamespaceId" : "0befef8d-df7f-445c-9f35-3649565964e7",
+      "metadata" : [ ],
+      "reference" : {
+        "type" : "Instance",
+        "name" : "Forecast_Instance",
+        "path" : "",
+        "params" : {
+          "Location" : "Louisville"
+        }
+      }
+    }, {
+      "type" : "local",
       "id" : "6ec3b689-ee5c-41e9-bf19-d91490ecbee4",
       "name" : "MtWashington",
       "parentNamespaceId" : "282b5110-29fe-4cce-9f86-0f1c48d4ecff",
