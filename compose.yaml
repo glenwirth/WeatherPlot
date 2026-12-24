@@ -26,7 +26,7 @@ services:
     entrypoint: ["cp", "/${HIGHBYTE_DEPLOYMENT_FILE_NAME:-deployment-settings_WeatherPlot.json}", "/usr/local/highbyte/appData/"]
     volumes:
       - "./${HIGHBYTE_DEPLOYMENT_FILE_NAME:-deployment-settings_WeatherPlot.json}:/${HIGHBYTE_DEPLOYMENT_FILE_NAME:-deployment-settings_WeatherPlot.json}:ro"
-      - hb_vol:/usr/local/highbyte/appData
+      - appData:/usr/local/highbyte/appData
 
   highbyte:
     image: highbyte/intelligence-hub
@@ -43,10 +43,9 @@ services:
       # Applied on every start: replaces the hub's configuration with the one from HighBytePublic.
       HIGHBYTE_DEPLOYMENT_FILE: "/usr/local/highbyte/appData/${HIGHBYTE_DEPLOYMENT_FILE_NAME:-deployment-settings_WeatherPlot.json}"
     volumes:
-      - hb_vol:/usr/local/highbyte/appData
+      - appData:/usr/local/highbyte/appData
     restart: unless-stopped
 
 volumes:
   data:
-  hb_vol:
-    name: hb_vol
+  appData:
