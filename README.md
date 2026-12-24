@@ -2,7 +2,7 @@
 
 A containerised web app that plots hourly weather forecasts (temperature and wind speed) for multiple locations on a single interactive dual-axis chart. Data is sourced from a [HighByte](https://www.highbyte.com/) Intelligence Hub via the vendor-neutral [i3x industrial data API](https://github.com/cesmii/i3X), with the National Weather Service's hourly forecast underneath.
 
-> **HighByte configuration:** the Intelligence Hub deployment that backs this app (connections, pipelines, and the `Weather` namespace exposed over i3x) is published at [github.com/glenwirth/HighBytePublic/blob/main/intelligencehub-deployment_WeatherPlot.json](https://github.com/glenwirth/HighBytePublic/blob/main/intelligencehub-deployment_WeatherPlot.json). The compose stack ships a tiny pointer file (`deployment-settings_WeatherPlot.json`) that tells the Hub to clone from `HighBytePublic` on startup, so the Hub stays in sync with the upstream automatically.
+> **HighByte configuration:** the Intelligence Hub deployment that backs this app (connections, pipelines, and the `Weather` namespace exposed over i3x) lives in this repository as [`intelligencehub-deployment_WeatherPlot.json`](intelligencehub-deployment_WeatherPlot.json). The compose stack ships a tiny pointer file (`deployment-settings_WeatherPlot.json`) that tells the Hub, on startup, to clone this repo and apply that deployment — so bringing the stack up on a fresh host gives you a fully configured Hub with no manual import step. A sibling deployment [`intelligencehub-deployment_WeatherToTRMNL.json`](intelligencehub-deployment_WeatherToTRMNL.json) is included for pushing the same NOAA forecast data to a TRMNL ePaper display; see the Appendix for details.
 
 ![overview](screenshot.png)
 
@@ -23,7 +23,7 @@ This brings up three containers:
 | Container | What it does |
 |---|---|
 | `highbyte-settings` | One-shot: copies the tiny `deployment-settings_WeatherPlot.json` pointer into the Hub's data volume, then exits. |
-| `highbyte` | HighByte Intelligence Hub, clones the referenced deployment from `glenwirth/HighBytePublic` on first start and applies it. Needs internet access on first boot. Exposes i3x on `8885`, config on `45245`, MQTT on `1885`. |
+| `highbyte` | HighByte Intelligence Hub, clones the referenced deployment from this repository (`glenwirth/WeatherPlot`) on first start and applies it. Needs internet access on first boot. Exposes i3x on `8885`, config on `45245`, MQTT on `1885`. |
 | `weatherplot` | The ASP.NET Core web app. Listens on `5086`. |
 
 Open **http://localhost:5086** in a browser, enter your Intelligence Hub username and password on the Connection panel, click **Connect**. The chart loads all locations under the `Weather` root.
@@ -42,7 +42,7 @@ Copy `.env.example` to `.env` and edit any of:
 | `HIGHBYTE_DATA_PORT` | `8885` | Hub REST data port |
 | `HIGHBYTE_CONFIG_PORT` | `45245` | Hub configuration UI |
 | `HIGHBYTE_MQTT_PORT` | `1885` | Hub MQTT broker |
-| `HIGHBYTE_DEPLOYMENT_FILE_NAME` | `deployment-settings_WeatherPlot.json` | Pointer file mounted into the init container; references the real deployment on `HighBytePublic`. |
+| `HIGHBYTE_DEPLOYMENT_FILE_NAME` | `deployment-settings_WeatherPlot.json` | Pointer file mounted into the init container; references the real deployment inside this repo. Swap it for a different pointer file to deploy a different Hub project. |
 
 ---
 
@@ -124,10 +124,12 @@ Errors from the upstream Hub are relayed as `401` (login refused) or `502` (anyt
 
 ```
 WeatherPlot/
-├── Dockerfile                              Multi-stage: sdk:8.0 → aspnet:8.0
-├── compose.yaml                            weatherplot + highbyte-settings + highbyte
-├── .env.example                            Documented defaults (copy to .env to override)
-├── deployment-settings_WeatherPlot.json    Pointer the Hub uses to clone from HighBytePublic
+├── Dockerfile                                     Multi-stage: sdk:8.0 → aspnet:8.0
+├── compose.yaml                                   weatherplot + highbyte-settings + highbyte
+├── .env.example                                   Documented defaults (copy to .env to override)
+├── deployment-settings_WeatherPlot.json           Pointer the Hub uses to clone this repo at startup
+├── intelligencehub-deployment_WeatherPlot.json    Hub project behind this app (connections, Weather namespace, i3x)
+├── intelligencehub-deployment_WeatherToTRMNL.json Sibling Hub project that pushes NOAA forecasts to a TRMNL ePaper display (see Appendix)
 ├── WeatherPlot.Web/
 │   ├── WeatherPlot.Web.csproj              net8.0 + System.Security.Cryptography.ProtectedData
 │   ├── Program.cs                          Minimal-API endpoints above
@@ -186,3 +188,50 @@ Settings land in `%AppData%\WeatherPlot\settings.json` on Windows or `~/.config/
 
 - **v1 – v13** — single-file WinForms desktop app (historical; see git history). Features: dual-axis chart, scroll zoom, multi-select, Export PDF, Connect dialog with persisted DPAPI-encrypted bearer token.
 - **v14** — rewritten as an ASP.NET Core web app, containerised with Docker Compose, server-side credentials with `POST /data/v1/login` (username/password model matching [i3XLocationTracker](https://github.com/glenwirth/i3XLocationTracker)), canvas chart ported to JavaScript.
+- **v15** — mobile support: responsive CSS + touch handlers (tap-to-tooltip, pinch-to-zoom). The Hub deployment is now self-hosted in this repository instead of being pulled from a separate `HighBytePublic` repo, so `docker compose up -d --build` on a fresh host yields a fully configured stack with no external deployment dependency. Companion `WeatherToTRMNL` deployment added (see Appendix).
+
+---
+
+## Appendix. The `WeatherToTRMNL` companion deployment
+
+[`intelligencehub-deployment_WeatherToTRMNL.json`](intelligencehub-deployment_WeatherToTRMNL.json) is a **second, independent Intelligence Hub project** that ships in this repo alongside the WeatherPlot project. It is not referenced by the default `deployment-settings_WeatherPlot.json` and does **not** need to be deployed to run WeatherPlot. It is included here so one Hub can also drive a [TRMNL](https://trmnl.com) ePaper display with the same NOAA forecast data.
+
+### What TRMNL is
+
+[TRMNL](https://trmnl.com) is an open-source ePaper display that shows at-a-glance information — calendars, weather, dashboards — as a rotating series of full-screen cards. Each card is a **plugin**: either one of the 1,500+ built-in plugins listed at [trmnl.com/integrations](https://trmnl.com/integrations), or a **private plugin** you build yourself. A private plugin is defined on your TRMNL account as an HTML + [Liquid](https://shopify.github.io/liquid/) template with named `merge_variables`; TRMNL renders the template whenever it needs a fresh frame. A private plugin can either have TRMNL's servers poll a URL you own, or be **fed push-style** by POSTing JSON to a webhook of the form:
+
+```
+POST https://usetrmnl.com/api/custom_plugins/<plugin-uuid>
+{ "merge_variables": { "temperature": 42, "windspeed": 8, ... } }
+```
+
+The UUID in the path is the plugin's handle; the keys inside `merge_variables` are whatever your Liquid template reads.
+
+### The two plugins
+
+This deployment feeds **two different private plugins** on the TRMNL account — each a distinct screen the device cycles to — from a single NOAA pull:
+
+| # | Plugin UUID (last 4) | Pipeline | What it shows |
+|---|---|---|---|
+| 1 | `…bf0a7` | **`SendForecastToTRMNL`** | **Current conditions** — picks only `Periods[0]` of the NOAA hourly forecast and pushes a flat snapshot (`time`, `temperature`, `windspeed`, `windgust`, wind direction, short forecast). The Liquid template on the TRMNL side renders a single-reading "right now" card. |
+| 2 | `…98d61a` | **`SendNOAAForecastToTRMNL`** | **Hourly series** — pushes arrays of future periods (`Temperatures`, `WindDirections` filtered out as metadata) so the Liquid template can render a small sparkline or next-N-hours strip across the card. |
+
+Both pipelines share the same two REST connections — `NOAA_RestAPI` → `https://forecast.weather.gov/` and `TRMNL_RestAPI` → `https://usetrmnl.com` — and are tagged `WeatherToTRMNL` so they can be enabled/disabled as a group in the Hub UI.
+
+### Running it
+
+The two plugins only come online if you tell the Hub to deploy this project. On the user's TRMNL account the two plugin UUIDs must already exist with matching merge-variable names. Then, in [`deployment-settings_WeatherPlot.json`](deployment-settings_WeatherPlot.json), add a second entry to `fragments` so both projects get applied:
+
+```json
+{
+  "details": {
+    "type": "git",
+    "deployFile": "intelligencehub-deployment_WeatherToTRMNL.json",
+    "repoName": "WeatherPlot",
+    "ref": "main"
+  },
+  "keyPaths": []
+}
+```
+
+Then `docker compose up -d --build`. The Hub reapplies the deployment on every start, so it picks up changes to either project automatically on the next up.
