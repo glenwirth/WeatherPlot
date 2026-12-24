@@ -130,6 +130,8 @@ WeatherPlot/
 ├── deployment-settings_WeatherPlot.json           Pointer the Hub uses to clone this repo at startup
 ├── intelligencehub-deployment_WeatherPlot.json    Hub project behind this app (connections, Weather namespace, i3x)
 ├── intelligencehub-deployment_WeatherToTRMNL.json Sibling Hub project that pushes NOAA forecasts to a TRMNL ePaper display (see Appendix)
+├── Weather_Forecast_Dashboard_Plug.zip            TRMNL Private Plugin bundle — "Weather Forecast" screen (settings.yml + full.liquid)
+├── Wind_Forecast_Dashboard_Plug.zip               TRMNL Private Plugin bundle — "Wind Forecast" screen (settings.yml + full.liquid)
 ├── WeatherPlot.Web/
 │   ├── WeatherPlot.Web.csproj              net8.0 + System.Security.Cryptography.ProtectedData
 │   ├── Program.cs                          Minimal-API endpoints above
@@ -209,29 +211,43 @@ The UUID in the path is the plugin's handle; the keys inside `merge_variables` a
 
 ### The two plugins
 
-This deployment feeds **two different private plugins** on the TRMNL account — each a distinct screen the device cycles to — from a single NOAA pull:
+This deployment feeds **two different private plugins** on the TRMNL account — each a distinct screen the device cycles to — from a single NOAA pull. Both templates render Highcharts-style ePaper visualisations with a title line suffixed **"— Contextualized using HighByte"**:
 
-| # | Plugin UUID (last 4) | Pipeline | What it shows |
+| Plugin | TRMNL push endpoint (UUID) | HighByte pipeline | What it shows |
 |---|---|---|---|
-| 1 | `…bf0a7` | **`SendForecastToTRMNL`** | **Current conditions** — picks only `Periods[0]` of the NOAA hourly forecast and pushes a flat snapshot (`time`, `temperature`, `windspeed`, `windgust`, wind direction, short forecast). The Liquid template on the TRMNL side renders a single-reading "right now" card. |
-| 2 | `…98d61a` | **`SendNOAAForecastToTRMNL`** | **Hourly series** — pushes arrays of future periods (`Temperatures`, `WindDirections` filtered out as metadata) so the Liquid template can render a small sparkline or next-N-hours strip across the card. |
+| **Weather Forecast** (template id `283070`, refresh 5 min) | `…8a242671‑…‑0be4a01bf0a7` | `SendForecastToTRMNL` — reads `Location`, pulls NOAA Forecast, extracts `Periods[0]` into `time`, `temperature`, `windspeed`, `winddirection`, `forecast` plus the hourly arrays `temperatures`, `windspeeds`, `winddirections` | A temperature-led "now + next" card: current reading up top, a small forecast curve beneath. |
+| **Wind Forecast** (template id `397025`, refresh 15 min) | `…a33d415e‑…‑1b4b9498d61a` | `SendNOAAForecastToTRMNL` — reads the hourly Forecast, builds `WeatherForTRMNLData` with full arrays of `temperatures`, `windspeeds`, `windgusts`, `winddirections` across the forecast horizon | A wind-led card: wind-speed and gust series across the next several hours, with wind-direction markers. |
 
-Both pipelines share the same two REST connections — `NOAA_RestAPI` → `https://forecast.weather.gov/` and `TRMNL_RestAPI` → `https://usetrmnl.com` — and are tagged `WeatherToTRMNL` so they can be enabled/disabled as a group in the Hub UI.
+Both pipelines share two REST connections — `NOAA_RestAPI` → `https://forecast.weather.gov/` and `TRMNL_RestAPI` → `https://usetrmnl.com` — and are tagged `WeatherToTRMNL` so the Hub UI can enable/disable them as a group.
 
-### Running it
+> The exact mapping of pipeline → plugin UUID depends on which plugin you created on your TRMNL account first; the UUIDs above are the ones baked into the deployment file and the one it will POST to. Confirm by looking at each plugin's **webhook URL** in the TRMNL web UI — the `/api/custom_plugins/<uuid>` path there must match the pipeline's `endpointURL`.
 
-The two plugins only come online if you tell the Hub to deploy this project. On the user's TRMNL account the two plugin UUIDs must already exist with matching merge-variable names. Then, in [`deployment-settings_WeatherPlot.json`](deployment-settings_WeatherPlot.json), add a second entry to `fragments` so both projects get applied:
+### The plugin templates ship in-repo
 
-```json
-{
-  "details": {
-    "type": "git",
-    "deployFile": "intelligencehub-deployment_WeatherToTRMNL.json",
-    "repoName": "WeatherPlot",
-    "ref": "main"
-  },
-  "keyPaths": []
-}
-```
+The two private plugins are included as TRMNL-exportable zip bundles so a new user can recreate the whole stack end-to-end:
 
-Then `docker compose up -d --build`. The Hub reapplies the deployment on every start, so it picks up changes to either project automatically on the next up.
+| File | Contents |
+|---|---|
+| [`Weather_Forecast_Dashboard_Plug.zip`](Weather_Forecast_Dashboard_Plug.zip) | `settings.yml` (strategy: webhook, refresh: 5 min) + `full.liquid` (~18 KB Liquid template — reads `temperature`, `temperatures`, `windspeed`, `windspeeds`, `winddirection`, `winddirections`, `forecast`, `time`, `location`). |
+| [`Wind_Forecast_Dashboard_Plug.zip`](Wind_Forecast_Dashboard_Plug.zip) | `settings.yml` (strategy: webhook, refresh: 15 min) + `full.liquid` (~18 KB — reads the same plus `windgust`, `windgusts`). |
+
+Each archive is in the format TRMNL emits from a plugin's **Export** button. Both `settings.yml` files use Liquid placeholders (`{{ url }}`, `{{ token }}`, `{{ location }}`) for anything host-specific, so no credentials ride along in the committed files.
+
+### Running it end-to-end
+
+1. **Import both plugins into your TRMNL account.** On [usetrmnl.com](https://usetrmnl.com), open **Plugins → Private Plugins → New**, choose **Import**, and upload each zip in turn. TRMNL will assign a fresh webhook UUID to each new plugin.
+2. **Point the HighByte pipelines at the new UUIDs.** Open [`intelligencehub-deployment_WeatherToTRMNL.json`](intelligencehub-deployment_WeatherToTRMNL.json) and replace the two `endpointURL: "/api/custom_plugins/<uuid>"` values with the UUIDs TRMNL just gave you.
+3. **Opt the companion project in.** In [`deployment-settings_WeatherPlot.json`](deployment-settings_WeatherPlot.json), add a second entry to `fragments` so both projects get applied:
+
+   ```json
+   {
+     "details": {
+       "type": "git",
+       "deployFile": "intelligencehub-deployment_WeatherToTRMNL.json",
+       "repoName": "WeatherPlot",
+       "ref": "main"
+     },
+     "keyPaths": []
+   }
+   ```
+4. **Re-up the stack.** `docker compose up -d --build`. The Hub reapplies the deployment on every start, so it picks up changes to either project automatically on the next up. Within a few minutes the two cards will start cycling on the ePaper device.
