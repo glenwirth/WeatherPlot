@@ -4,14 +4,16 @@
 *.pdb
 
 # --- Local developer environment -------------------------------------------
-.env                       # Copy .env.example locally if you want to override defaults.
+# Copy .env.example to .env locally to override defaults.
+.env
 .vs/
 .vscode/
 
 # --- Container runtime state -----------------------------------------------
-# The /data volume inside the weatherplot container holds settings.json with the DPAPI-protected
-# password. That's a docker-managed volume, not tracked here, but if anyone ever mounts it as a
-# bind into ./data we don't want to accidentally commit it.
+# The /data volume inside the weatherplot container holds settings.json with
+# the DPAPI-protected password. That's a docker-managed volume, not tracked
+# here, but if anyone ever mounts it as a bind into ./data we don't want to
+# accidentally commit it.
 /data/
 
 # --- Logs ------------------------------------------------------------------
@@ -20,3 +22,11 @@
 # --- Scratch screenshots ---------------------------------------------------
 screenshot_*.png
 *_preview.png
+
+# --- Local-only Hub deployment-settings ------------------------------------
+# The default deployment-settings_WeatherPlot.json ships in this repo and
+# points the Hub at one fragment (WeatherPlot). Users who want to deploy more
+# than one project (e.g. WeatherPlot + WeatherToTRMNL + i3XLocationTracker)
+# keep their own variant here and point HIGHBYTE_DEPLOYMENT_FILE_NAME at it
+# in their .env. Add new local variants to this ignore list as needed.
+deployment-settings_WeatherPlotTRMNLAndi3XLocationTracker.json
