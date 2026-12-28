@@ -1,3 +1,4 @@
+using System.Text.Json;
 using WeatherPlot.Models;
 using WeatherPlot.Services;
 
@@ -64,7 +65,122 @@ app.MapGet("/api/forecast", (string? names, CancellationToken ct) => CallI3x(asy
     return Results.Ok(forecasts);
 }));
 
+// ----- i3X streaming: Server-Sent Events to the browser, backed by i3X subscription polling -----
+// One SSE connection per browser tab. The server creates an i3X subscription on every Forecast
+// elementId under the Weather root, polls /subscriptions/sync every 10 s, and pushes a fresh
+// snapshot to the browser whenever any watched element changes. If the Hub doesn't implement
+// i3X subscriptions, the loop silently falls back to a plain 60 s re-read (still useful).
+//
+// SSE event envelope:
+//   event: update\n
+//   data: <JSON array of LocationForecast>\n\n
+// The browser's EventSource dispatches 'update' events and replaces its forecasts array wholesale.
+app.MapGet("/api/forecast/stream", async (HttpContext http, CancellationToken ct) =>
+{
+    http.Response.Headers.ContentType = "text/event-stream";
+    http.Response.Headers.CacheControl = "no-cache";
+    http.Response.Headers["X-Accel-Buffering"] = "no";    // keep reverse-proxies from buffering us
+
+    using var client = CreateClient();
+
+    List<string> names;
+    try
+    {
+        names = await client.GetLocationNamesAsync(ct);
+    }
+    catch (LoginRejectedException ex)
+    {
+        await WriteSseEvent(http, "error", JsonSerializer.Serialize(new { error = ex.Message, status = 401 }));
+        return;
+    }
+    catch (Exception ex)
+    {
+        await WriteSseEvent(http, "error", JsonSerializer.Serialize(new { error = ex.Message, status = 502 }));
+        return;
+    }
+
+    // Send the initial snapshot immediately so the chart has data the moment the stream opens.
+    try
+    {
+        var initial = await client.GetForecastsAsync(names, ct);
+        await WriteSseEvent(http, "update", JsonSerializer.Serialize(initial));
+    }
+    catch (OperationCanceledException) { return; }
+    catch (Exception ex)
+    {
+        await WriteSseEvent(http, "error", JsonSerializer.Serialize(new { error = ex.Message, status = 502 }));
+        return;
+    }
+
+    // Try to create an i3X subscription. On any failure other than cancellation we fall back
+    // to a simpler re-read loop so the user still gets periodic refresh.
+    var clientId = Guid.NewGuid().ToString();
+    string? subscriptionId = null;
+    var useSubscription = true;
+    try
+    {
+        subscriptionId = await client.CreateSubscriptionAsync(clientId, ct);
+        var elementIds = names.Select(n => $"Weather.{n}.Forecast").ToList();
+        await client.RegisterSubscriptionAsync(clientId, subscriptionId, elementIds, ct);
+    }
+    catch (OperationCanceledException) { return; }
+    catch (Exception)
+    {
+        useSubscription = false;      // Hub probably doesn't implement /subscriptions — degrade gracefully
+    }
+
+    try
+    {
+        long lastSeq = 0;
+        while (!ct.IsCancellationRequested)
+        {
+            if (useSubscription)
+            {
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(10), ct);
+                    var sync = await client.SubscriptionSyncAsync(clientId, subscriptionId!, lastSeq, ct);
+                    lastSeq = sync.LatestSequenceNumber;
+                    if (sync.Updates.Count > 0)
+                    {
+                        var snap = await client.GetForecastsAsync(names, ct);
+                        await WriteSseEvent(http, "update", JsonSerializer.Serialize(snap));
+                    }
+                }
+                catch (OperationCanceledException) { break; }
+                catch { useSubscription = false; }   // one-shot downgrade; keep serving the client
+            }
+            else
+            {
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(60), ct);
+                    var snap = await client.GetForecastsAsync(names, ct);
+                    await WriteSseEvent(http, "update", JsonSerializer.Serialize(snap));
+                }
+                catch (OperationCanceledException) { break; }
+                catch (Exception ex)
+                {
+                    await WriteSseEvent(http, "error", JsonSerializer.Serialize(new { error = ex.Message, status = 502 }));
+                    // Keep the stream open — a transient Hub blip shouldn't kill the browser's EventSource.
+                }
+            }
+        }
+    }
+    finally
+    {
+        if (subscriptionId is not null)
+            await client.TryDeleteSubscriptionAsync(clientId, subscriptionId, CancellationToken.None);
+    }
+});
+
 app.Run();
+
+static async Task WriteSseEvent(HttpContext http, string eventName, string data)
+{
+    await http.Response.WriteAsync($"event: {eventName}\ndata: {data}\n\n", http.RequestAborted);
+    await http.Response.Body.FlushAsync(http.RequestAborted);
+}
 
 static I3xClient CreateClient()
 {

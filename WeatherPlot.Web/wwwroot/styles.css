@@ -87,10 +87,24 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 #connect { background: var(--accent); border-color: var(--accent); color: white; }
 #connect:hover:not(:disabled) { background: var(--accent-hover); }
 
-.status { margin: 0 2px; min-height: 1.3em; }
-.status.error { color: var(--danger); }
-.status.ok { color: #86efac; }
+.status { margin: 0 2px; min-height: 1.3em; display: flex; align-items: center; gap: 6px; }
+.status.error #status { color: var(--danger); }
+.status.ok #status { color: #86efac; }
 .muted { color: var(--muted); }
+
+/* Pulsing dot that lights up while the browser is subscribed to the i3X stream. */
+.live-dot {
+  display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+  background: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,0.85);
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
+/* Our .live-dot rule's specificity overrides the browser's default `[hidden] { display: none }`
+   so explicitly honour the hidden attribute here. */
+.live-dot[hidden] { display: none; }
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.55; transform: scale(0.82); }
+}
 
 .dropdown-anchor { position: relative; }
 .dropdown-btn { min-width: 12em; max-width: 100%; text-align: left; }

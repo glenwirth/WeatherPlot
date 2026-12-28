@@ -38,6 +38,7 @@
         <button id="refresh" disabled>Refresh</button>
         <label><input type="checkbox" id="showTemp" checked> Temperature</label>
         <label><input type="checkbox" id="showWind" checked> Wind Speed</label>
+        <label title="Subscribe to i3X streaming updates via /i3x/v1/subscriptions"><input type="checkbox" id="live" disabled checked> Live</label>
         <label class="dropdown-anchor">
           Location:
           <button id="locButton" class="dropdown-btn" disabled>All locations ▼</button>
@@ -56,7 +57,10 @@
       <ul id="locList" class="check-list"></ul>
     </div>
 
-    <p id="status" class="muted status" role="status">Not connected.</p>
+    <p class="status muted" role="status">
+      <span id="liveDot" class="live-dot" hidden title="Streaming live via i3X subscriptions"></span>
+      <span id="status">Not connected.</span>
+    </p>
 
     <section class="chart-panel">
       <div class="chart-wrap">

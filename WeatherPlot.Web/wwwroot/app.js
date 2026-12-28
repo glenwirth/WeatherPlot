@@ -24,6 +24,7 @@ let showTemp = true, showWind = true;
 let zoom = null;          // null = full range, else { t0: ms, t1: ms }
 let hover = null;         // { name, i, kind: 'temp'|'wind', px, py } or null
 let plotRect = null;      // last-drawn plot area (for mouse hit tests)
+let liveStream = null;    // EventSource open to /api/forecast/stream, or null
 
 // ----- Startup -----
 window.addEventListener('DOMContentLoaded', init);
@@ -38,6 +39,7 @@ async function init() {
   el('unselectAll').addEventListener('click', () => setAllLocations(false));
   el('resetZoom').addEventListener('click', () => { zoom = null; el('resetZoom').disabled = true; draw(); });
   el('exportPdf').addEventListener('click', () => window.print());
+  el('live').addEventListener('change', (e) => e.target.checked ? startLiveStream() : stopLiveStream());
 
   // Panel collapse: click or Enter/Space on the h2 toggles the panel; redraw so the chart
   // claims the newly-freed height (or gives it back on expand).
@@ -151,6 +153,10 @@ async function onRefresh() {
     el('locButton').disabled = forecasts.length === 0;
     setStatus(`Loaded ${forecasts.length} location${forecasts.length === 1 ? '' : 's'} from i3x.`, 'ok');
     draw();
+
+    // The chart is live from here on: open the SSE stream so updates arrive without a Refresh.
+    el('live').disabled = false;
+    if (el('live').checked) startLiveStream();
   } catch (e) {
     setStatus(`Refresh failed: ${e.message}`, 'error');
   }
@@ -671,6 +677,63 @@ function showTooltipForTouch(touch) {
 }
 
 // ----- Helpers -----
+
+// ----- Live streaming (i3X subscriptions via server-side SSE relay) -----
+
+function startLiveStream() {
+  stopLiveStream();
+  const es = new EventSource('/api/forecast/stream');
+  liveStream = es;
+
+  es.addEventListener('update', (ev) => {
+    try {
+      const data = JSON.parse(ev.data);
+      if (!Array.isArray(data)) return;
+      // Preserve visibility/colour across pushes; add new locations as visible.
+      const prevVis = { ...visibility };
+      const prevColor = { ...colorOf };
+      forecasts = data;
+      visibility = {};
+      colorOf = {};
+      forecasts.forEach((f, i) => {
+        visibility[f.name] = prevVis[f.name] ?? true;
+        colorOf[f.name] = prevColor[f.name] ?? PALETTE[i % PALETTE.length];
+      });
+      rebuildLocationPopup();
+      updateLocButtonLabel();
+      el('exportPdf').disabled = forecasts.length === 0;
+      el('locButton').disabled = forecasts.length === 0;
+      draw();
+    } catch { /* malformed push — ignore this one */ }
+  });
+
+  es.addEventListener('error', (ev) => {
+    // Server-initiated error event with a message body.
+    try {
+      const data = JSON.parse(ev.data);
+      if (data?.error) setStatus(`Live: ${data.error}`, 'error');
+    } catch { /* EventSource's generic onerror fires too, but ev.data is undefined there */ }
+  });
+
+  es.onerror = () => {
+    // Network/transport failure. EventSource auto-reconnects (readyState goes CONNECTING→OPEN
+    // again), so leave the live dot visible unless it closes permanently.
+    if (es.readyState === EventSource.CLOSED) {
+      el('liveDot').hidden = true;
+      setStatus('Live stream closed; press Refresh to reconnect.', 'error');
+      liveStream = null;
+    }
+  };
+
+  es.addEventListener('open', () => { el('liveDot').hidden = false; });
+  // Browsers fire 'open' a tick after readyState flips, so show the dot optimistically too.
+  el('liveDot').hidden = false;
+}
+
+function stopLiveStream() {
+  if (liveStream) { liveStream.close(); liveStream = null; }
+  el('liveDot').hidden = true;
+}
 
 function togglePanel(head) {
   const panel = head.closest('.panel');

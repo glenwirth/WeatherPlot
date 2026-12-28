@@ -111,6 +111,59 @@ public sealed class I3xClient : IDisposable
         return points;
     }
 
+    // ----- i3X subscriptions (baseline sync-polling flavour) -----
+    // Any 4xx/5xx from these is signalled to the caller as an exception so the stream endpoint
+    // can degrade to a simple periodic re-read. Cancellation is propagated verbatim.
+
+    public async Task<string> CreateSubscriptionAsync(string clientId, CancellationToken ct = default)
+    {
+        var req = new CreateSubscriptionRequest { ClientId = clientId };
+        using var resp = await _http.PostAsJsonAsync($"{_apiUrl}/subscriptions", req, JsonOptions, ct).ConfigureAwait(false);
+        resp.EnsureSuccessStatusCode();
+        var parsed = await resp.Content.ReadFromJsonAsync<CreateSubscriptionResponse>(JsonOptions, ct).ConfigureAwait(false);
+        return parsed?.SubscriptionId ?? throw new InvalidOperationException("The Hub returned a subscription with no id.");
+    }
+
+    public async Task RegisterSubscriptionAsync(string clientId, string subscriptionId,
+                                                IReadOnlyCollection<string> elementIds, CancellationToken ct = default)
+    {
+        var req = new RegisterSubscriptionRequest
+        {
+            ClientId = clientId,
+            SubscriptionId = subscriptionId,
+            ElementIds = elementIds.ToList(),
+        };
+        using var resp = await _http.PostAsJsonAsync($"{_apiUrl}/subscriptions/register", req, JsonOptions, ct).ConfigureAwait(false);
+        resp.EnsureSuccessStatusCode();
+    }
+
+    public async Task<SubscriptionSyncResponse> SubscriptionSyncAsync(string clientId, string subscriptionId,
+                                                                      long lastSequenceNumber, CancellationToken ct = default)
+    {
+        var req = new SubscriptionSyncRequest
+        {
+            ClientId = clientId,
+            SubscriptionId = subscriptionId,
+            LastSequenceNumber = lastSequenceNumber,
+        };
+        using var resp = await _http.PostAsJsonAsync($"{_apiUrl}/subscriptions/sync", req, JsonOptions, ct).ConfigureAwait(false);
+        resp.EnsureSuccessStatusCode();
+        return await resp.Content.ReadFromJsonAsync<SubscriptionSyncResponse>(JsonOptions, ct).ConfigureAwait(false)
+               ?? new SubscriptionSyncResponse();
+    }
+
+    /// <summary>Best-effort delete — never throws, since the finally-block of the stream endpoint calls it.</summary>
+    public async Task TryDeleteSubscriptionAsync(string clientId, string subscriptionId, CancellationToken ct = default)
+    {
+        try
+        {
+            var req = new DeleteSubscriptionRequest { ClientId = clientId, SubscriptionId = subscriptionId };
+            using var resp = await _http.PostAsJsonAsync($"{_apiUrl}/subscriptions/delete", req, JsonOptions, ct).ConfigureAwait(false);
+            // ignore status
+        }
+        catch { /* swallow — the Hub cleans these up on idle timeout anyway */ }
+    }
+
     private static string GetString(JsonElement obj, string name) =>
         obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? (v.GetString() ?? "") : "";
 

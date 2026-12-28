@@ -61,6 +61,7 @@ Dual Y-axis canvas chart, hand-drawn in `wwwroot/app.js`:
 | **Refresh** | `GET /api/forecast` on the server, which fans out: `GET /i3x/v1/objects` (filters children of `Weather`), then `POST /i3x/v1/objects/value` with all `Weather.<name>.Forecast` elementIds in one call. |
 | **Temperature** checkbox | Toggle the solid temperature lines and the left Y-axis. |
 | **Wind Speed** checkbox | Toggle the dashed wind-speed lines and the right Y-axis. |
+| **Live** checkbox | When checked, the browser opens an SSE connection to `GET /api/forecast/stream` after the first Refresh; a small green pulsing dot next to the status line shows while the stream is connected. Uncheck to pause. See §9 for the mechanics. |
 | **Location:** button | Opens a multi-select popup (Select All / Unselect All + a checkbox list of every location). |
 | **Reset Zoom** | Dimmed until you zoom; restores the full time range. |
 | **Export PDF** | Triggers the browser's print dialog — pick *Save as PDF* for a clean one-page PDF of the chart (toolbar/panels are hidden via `@media print`). |
@@ -193,6 +194,37 @@ Settings land in `%AppData%\WeatherPlot\settings.json` on Windows or `~/.config/
 - **v1 – v13** — single-file WinForms desktop app (historical; see git history). Features: dual-axis chart, scroll zoom, multi-select, Export PDF, Connect dialog with persisted DPAPI-encrypted bearer token.
 - **v14** — rewritten as an ASP.NET Core web app, containerised with Docker Compose, server-side credentials with `POST /data/v1/login` (username/password model matching [i3XLocationTracker](https://github.com/glenwirth/i3XLocationTracker)), canvas chart ported to JavaScript.
 - **v15** — mobile support: responsive CSS + touch handlers (tap-to-tooltip, pinch-to-zoom). The Hub deployment is now self-hosted in this repository instead of being pulled from a separate `HighBytePublic` repo, so `docker compose up -d --build` on a fresh host yields a fully configured stack with no external deployment dependency. Companion `WeatherToTRMNL` deployment added (see Appendix).
+- **v16** — collapsible Connection + Controls panels (click the header to toggle) and the chart is pinned to the viewport so it always fits on screen. Connection panel auto-collapses after a successful Connect.
+- **v17** — live updates via i3X streaming: a new `GET /api/forecast/stream` SSE endpoint on the server, backed by the i3X subscription API (`/subscriptions` → `.../register` → `.../sync`, with a plain 60 s re-read fallback if the Hub doesn't implement subscriptions). Browser auto-opens the stream after the first Refresh and shows a pulsing green dot while it's live. See §9.
+
+---
+
+## 9. Live updates via i3X streaming
+
+Once the first **Refresh** has loaded data, the browser opens an EventSource against **`GET /api/forecast/stream`** on the ASP.NET Core server. Each message on that stream is a full `LocationForecast[]` snapshot that replaces the chart's state wholesale, so the chart stays current without any manual Refresh. A small green pulsing dot next to the status line shows while the stream is live. Uncheck **Live** in the Controls panel to pause; re-check to reconnect.
+
+### How the server gets the updates
+
+The server uses the i3X subscription API (introduced in the i3X 1.0 spec at [github.com/cesmii/i3X](https://github.com/cesmii/i3X)):
+
+1. `POST /i3x/v1/subscriptions` → the Hub returns a `subscriptionId`.
+2. `POST /i3x/v1/subscriptions/register` with every `Weather.<name>.Forecast` elementId.
+3. Every 10 seconds, `POST /i3x/v1/subscriptions/sync` with the `lastSequenceNumber` the Hub last returned. When the response lists any changed elements, the server re-reads all forecasts (one `POST /i3x/v1/objects/value` call) and pushes a fresh snapshot to the browser.
+4. On client disconnect, `POST /i3x/v1/subscriptions/delete`.
+
+The baseline-required `/subscriptions/sync` poll keeps the server honest for Hubs that haven't implemented the optional SSE push on the i3X side (`/subscriptions/stream`). If the Hub doesn't implement subscriptions at all, the server **falls back** to a plain 60-second re-read loop and the browser still gets a periodic snapshot — the `Live` indicator looks the same either way.
+
+### SSE envelope
+
+```
+event: update
+data: [{"name":"Louisville","points":[{"time":"2026-12-28T15:00:00","temperature":46.3,"windSpeed":"7 mph","windDirection":"NW","forecast":"Partly Sunny"}, …]}, …]
+
+event: error
+data: {"error":"...","status":401}
+```
+
+The browser handles `update` by replacing `forecasts` and calling `draw()`; `error` is surfaced in the status line. Transport failures auto-reconnect via the browser's native EventSource behaviour.
 
 ---
 

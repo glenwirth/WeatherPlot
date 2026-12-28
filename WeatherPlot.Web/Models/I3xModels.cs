@@ -54,6 +54,52 @@ public sealed class ReadValueInner
     [JsonPropertyName("timestamp")] public string? Timestamp { get; set; }
 }
 
+// ----- POST /i3x/v1/subscriptions/* (per the i3X 1.0 subscription API) -----
+// The baseline capability is `sync` (polled). `stream` is optional and we do not use it:
+// we open SSE to our own browser client and poll i3X sync every 10 s on behalf of it.
+
+public sealed class CreateSubscriptionRequest
+{
+    [JsonPropertyName("clientId")] public string ClientId { get; set; } = "";
+}
+
+public sealed class CreateSubscriptionResponse
+{
+    [JsonPropertyName("subscriptionId")] public string SubscriptionId { get; set; } = "";
+}
+
+public sealed class RegisterSubscriptionRequest
+{
+    [JsonPropertyName("clientId")] public string ClientId { get; set; } = "";
+    [JsonPropertyName("subscriptionId")] public string SubscriptionId { get; set; } = "";
+    [JsonPropertyName("elementIds")] public List<string> ElementIds { get; set; } = new();
+}
+
+public sealed class SubscriptionSyncRequest
+{
+    [JsonPropertyName("clientId")] public string ClientId { get; set; } = "";
+    [JsonPropertyName("subscriptionId")] public string SubscriptionId { get; set; } = "";
+    [JsonPropertyName("lastSequenceNumber")] public long LastSequenceNumber { get; set; }
+}
+
+public sealed class SubscriptionSyncResponse
+{
+    [JsonPropertyName("updates")] public List<SubscriptionUpdate> Updates { get; set; } = new();
+    [JsonPropertyName("latestSequenceNumber")] public long LatestSequenceNumber { get; set; }
+}
+
+public sealed class SubscriptionUpdate
+{
+    [JsonPropertyName("elementId")] public string ElementId { get; set; } = "";
+    [JsonPropertyName("timestamp")] public string? Timestamp { get; set; }
+}
+
+public sealed class DeleteSubscriptionRequest
+{
+    [JsonPropertyName("clientId")] public string ClientId { get; set; } = "";
+    [JsonPropertyName("subscriptionId")] public string SubscriptionId { get; set; } = "";
+}
+
 // ----- WeatherPlot forecast shape, flattened for the UI -----
 
 /// <summary>One hour of forecast, as returned to the browser.</summary>
