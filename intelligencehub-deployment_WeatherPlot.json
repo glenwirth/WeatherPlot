@@ -1328,13 +1328,7 @@
       "parentNamespaceId" : "282b5110-29fe-4cce-9f86-0f1c48d4ecff",
       "metadata" : [ ],
       "reference" : {
-        "type" : "Instance",
-        "name" : "Position_Instance",
-        "path" : "",
-        "params" : {
-          "Latitude" : "38.19363669997193",
-          "Longitude" : "-85.76470976072952"
-        }
+        "type" : "Empty"
       }
     }, {
       "type" : "local",
