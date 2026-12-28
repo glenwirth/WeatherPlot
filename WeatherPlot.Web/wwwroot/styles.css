@@ -24,16 +24,43 @@ html, body {
 /* Phones with small text often up-scale: make tap targets comfortable regardless. */
 input, button { font-size: inherit; }
 
-.app { display: flex; flex-direction: column; gap: 10px; padding: 10px; min-height: 100vh; }
+/* Fixed to the viewport so the chart always fits on screen; the chart-panel is the only
+   flex child that grows/shrinks, so collapsing a panel gives its height to the chart. */
+.app {
+  display: flex; flex-direction: column; gap: 10px; padding: 10px;
+  height: 100vh;             /* fallback */
+  height: 100dvh;            /* respects mobile browser URL bar changes */
+  overflow: hidden;
+}
+.app > .panel,
+.app > .status,
+.app > .footer { flex: 0 0 auto; }   /* panels/status/footer take their natural height */
 
 .panel {
   background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
   padding: 10px 12px;
 }
-.panel h2 {
+.panel-head {
   margin: 0 0 8px; font-size: 12px; color: var(--muted);
   font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+  display: flex; align-items: center; gap: 8px;
+  cursor: pointer; user-select: none;
+  padding: 2px 0;             /* a little vertical room for the hover state */
+  border-radius: 4px;
 }
+.panel-head:hover { color: var(--text); }
+.panel-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chevron {
+  display: inline-block; width: 8px; height: 8px; flex: 0 0 auto;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform-origin: center;
+  transform: rotate(45deg);                /* ▾ pointing down = expanded */
+  transition: transform 150ms ease;
+  margin: 0 2px 3px 0;                     /* visually centre with the uppercase label */
+}
+.panel.collapsed .chevron { transform: rotate(-45deg); margin: 0 4px 0 2px; }   /* ▸ pointing right */
+.panel.collapsed .panel-head { margin-bottom: 0; }
+.panel.collapsed > .row { display: none; }
 
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .row > label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
@@ -90,11 +117,12 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .check-list li label:hover { background: var(--panel2); }
 .check-list input[type="checkbox"] { accent-color: var(--accent); width: 20px; height: 20px; }
 
-.chart-panel { flex: 1; display: flex; flex-direction: column; min-height: 420px; }
+/* The chart is the ONLY flex child that grows; min-height: 0 lets it shrink below content
+   when both panels are expanded on a short viewport, so the whole page always fits. */
+.chart-panel { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; }
 .chart-wrap {
-  position: relative; flex: 1;
+  position: relative; flex: 1 1 0; min-height: 0;
   background: var(--plot-bg); border: 1px solid var(--border); border-radius: 6px;
-  min-height: 300px;
   touch-action: none;             /* We handle pinch/swipe ourselves. */
 }
 #chart { width: 100%; height: 100%; display: block; cursor: crosshair; }
@@ -124,8 +152,10 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   .row > label.dropdown-anchor { width: 100%; }
   .dropdown-btn { width: 100%; }
   .row > button { flex: 1 1 auto; min-width: 44%; }
-  .chart-panel { min-height: 320px; }
   .footer { text-align: left; }
+  /* On a phone a 1-line status + 1-line footer eats real estate; make them tighter. */
+  .status { font-size: 13px; }
+  .footer { font-size: 11px; }
 }
 
 /* ----- Print (Export PDF button) ---------------------------------------------

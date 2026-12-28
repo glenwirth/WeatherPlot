@@ -39,6 +39,15 @@ async function init() {
   el('resetZoom').addEventListener('click', () => { zoom = null; el('resetZoom').disabled = true; draw(); });
   el('exportPdf').addEventListener('click', () => window.print());
 
+  // Panel collapse: click or Enter/Space on the h2 toggles the panel; redraw so the chart
+  // claims the newly-freed height (or gives it back on expand).
+  document.querySelectorAll('.panel-head').forEach((head) => {
+    head.addEventListener('click', () => togglePanel(head));
+    head.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePanel(head); }
+    });
+  });
+
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#locPopup') && !e.target.closest('#locButton')) closeLocPopup();
   });
@@ -103,6 +112,10 @@ async function onConnect(quiet) {
     if (!conn.ok) throw new Error((await conn.json())?.error ?? conn.statusText);
     const info = await conn.json();
     setStatus(`Connected to ${info.serverName ?? 'Intelligence Hub'} (i3x ${info.specVersion ?? '?'}).`, 'ok');
+
+    // The user doesn't need the Base URL/Password fields once we're in; collapse the panel
+    // so the chart gets the full viewport. Click the header again to re-open it.
+    collapsePanel(el('connectionPanel'), true);
 
     await onRefresh();
   } catch (e) {
@@ -658,6 +671,20 @@ function showTooltipForTouch(touch) {
 }
 
 // ----- Helpers -----
+
+function togglePanel(head) {
+  const panel = head.closest('.panel');
+  if (!panel) return;
+  collapsePanel(panel, !panel.classList.contains('collapsed'));
+}
+
+function collapsePanel(panel, collapsed) {
+  panel.classList.toggle('collapsed', collapsed);
+  const head = panel.querySelector('.panel-head');
+  if (head) head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  // Let layout settle, then redraw so the canvas picks up its new bounding rect.
+  requestAnimationFrame(draw);
+}
 
 function setStatus(text, cls) {
   const s = el('status');

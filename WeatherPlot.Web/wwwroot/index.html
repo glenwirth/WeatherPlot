@@ -10,8 +10,10 @@
 <body>
   <main class="app">
     <section class="panel" id="connectionPanel">
-      <h2>HighByte i3x Connection</h2>
-      <div class="row">
+      <h2 class="panel-head" role="button" tabindex="0" aria-expanded="true" aria-controls="connectionBody" title="Click to collapse or expand this panel">
+        <span class="chevron" aria-hidden="true"></span>HighByte i3x Connection
+      </h2>
+      <div class="row" id="connectionBody">
         <label>Base URL:
           <input id="baseUrl" class="w-xl" spellcheck="false"
                  title="Your Intelligence Hub server, such as http://localhost:8885; the login and i3X paths are added to it">
@@ -29,8 +31,10 @@
     </section>
 
     <section class="panel" id="controls">
-      <h2>Controls</h2>
-      <div class="row">
+      <h2 class="panel-head" role="button" tabindex="0" aria-expanded="true" aria-controls="controlsBody" title="Click to collapse or expand this panel">
+        <span class="chevron" aria-hidden="true"></span>Controls
+      </h2>
+      <div class="row" id="controlsBody">
         <button id="refresh" disabled>Refresh</button>
         <label><input type="checkbox" id="showTemp" checked> Temperature</label>
         <label><input type="checkbox" id="showWind" checked> Wind Speed</label>
