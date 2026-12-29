@@ -25,6 +25,7 @@ let zoom = null;          // null = full range, else { t0: ms, t1: ms }
 let hover = null;         // { name, i, kind: 'temp'|'wind', px, py } or null
 let plotRect = null;      // last-drawn plot area (for mouse hit tests)
 let liveStream = null;    // EventSource open to /api/forecast/stream, or null
+let panState = null;      // { startX, startXr: [t0, t1] } while the user is dragging the plot
 
 // ----- Startup -----
 window.addEventListener('DOMContentLoaded', init);
@@ -37,7 +38,13 @@ async function init() {
   el('locButton').addEventListener('click', toggleLocPopup);
   el('selectAll').addEventListener('click', () => setAllLocations(true));
   el('unselectAll').addEventListener('click', () => setAllLocations(false));
-  el('resetZoom').addEventListener('click', () => { zoom = null; el('resetZoom').disabled = true; draw(); });
+  el('resetZoom').addEventListener('click', () => {
+    zoom = null;
+    el('resetZoom').disabled = true;
+    const wrap = el('chart').parentElement;
+    if (wrap) wrap.classList.remove('zoomed');
+    draw();
+  });
   el('exportPdf').addEventListener('click', () => window.print());
   el('live').addEventListener('change', (e) => e.target.checked ? startLiveStream() : stopLiveStream());
 
@@ -55,8 +62,11 @@ async function init() {
   });
 
   const canvas = el('chart');
+  canvas.addEventListener('mousedown', onCanvasMouseDown);
   canvas.addEventListener('mousemove', onCanvasMouseMove);
-  canvas.addEventListener('mouseleave', () => { hover = null; hideTooltip(); draw(); });
+  canvas.addEventListener('mouseleave', () => { hover = null; hideTooltip(); if (!panState) draw(); });
+  // Drag may end outside the canvas, so listen for mouseup on the window.
+  window.addEventListener('mouseup', onCanvasMouseUp);
   canvas.addEventListener('wheel', onCanvasWheel, { passive: false });
   canvas.addEventListener('touchstart', onCanvasTouchStart, { passive: false });
   canvas.addEventListener('touchmove',  onCanvasTouchMove,  { passive: false });
@@ -443,9 +453,10 @@ function drawXAxis(ctx, xr) {
   }
   ctx.strokeStyle = '#30343f';
   ctx.strokeRect(left, top, right - left, bottom - top);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#c0c6d2';
-  ctx.fillText('Time', (left + right) / 2, bottom + 24);
+  // When zoomed, hint that the chart can be dragged — otherwise just the axis name.
+  ctx.fillText(zoom ? 'Time — drag to scroll, scroll-wheel to zoom' : 'Time', left, bottom + 24);
 }
 
 function drawLegend(ctx, x, y, w, h) {
@@ -530,9 +541,30 @@ function canvasPoint(e) {
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 
+function onCanvasMouseDown(e) {
+  if (!plotRect || !zoom) return;        // Nothing to pan when the whole data range is already shown
+  if (e.button !== 0) return;            // Left button only
+  const { x, y } = canvasPoint(e);
+  if (x < plotRect.left || x > plotRect.right || y < plotRect.top || y > plotRect.bottom) return;
+  panState = { startX: x, startXr: [plotRect.xr[0], plotRect.xr[1]] };
+  el('chart').style.cursor = 'grabbing';
+  hover = null; hideTooltip();
+  e.preventDefault();
+}
+
+function onCanvasMouseUp() {
+  if (!panState) return;
+  panState = null;
+  el('chart').style.cursor = '';         // back to crosshair (set in CSS)
+}
+
 function onCanvasMouseMove(e) {
   if (!plotRect) return;
   const { x, y } = canvasPoint(e);
+  if (panState) {
+    panByPixels(panState.startX - x, panState.startXr);
+    return;
+  }
   if (x < plotRect.left || x > plotRect.right || y < plotRect.top || y > plotRect.bottom) {
     if (hover) { hover = null; hideTooltip(); draw(); }
     return;
@@ -570,7 +602,36 @@ function onCanvasWheel(e) {
   const { left, right, xr } = plotRect;
   if (x < left || x > right) return;
   e.preventDefault();
-  zoomAtX(x, e.deltaY < 0 ? 1 / 1.25 : 1.25);
+
+  // Horizontal wheel/trackpad gesture OR Shift+wheel = pan the time axis.
+  // Plain vertical wheel still zooms, centered at the cursor.
+  const dx = e.deltaX, dy = e.deltaY;
+  if (e.shiftKey || Math.abs(dx) > Math.abs(dy)) {
+    const pixels = (e.shiftKey && dx === 0) ? dy : dx;
+    panByPixels(pixels * 0.6, [xr[0], xr[1]]);
+  } else {
+    zoomAtX(x, dy < 0 ? 1 / 1.25 : 1.25);
+  }
+}
+
+/** Shifts the visible time range by `dxPx` canvas pixels relative to `baseXr`, clamped to the full
+ *  data extent. A positive dxPx means dragging the view to the LEFT (showing LATER times). */
+function panByPixels(dxPx, baseXr) {
+  if (!plotRect) return;
+  const { left, right } = plotRect;
+  const data = dataTimeExtent();
+  if (!data) return;
+  const rangeMs = baseXr[1] - baseXr[0];
+  const dt = dxPx * rangeMs / (right - left);
+  let t0 = baseXr[0] + dt;
+  let t1 = baseXr[1] + dt;
+  if (t0 < data[0]) { t0 = data[0]; t1 = t0 + rangeMs; }
+  if (t1 > data[1]) { t1 = data[1]; t0 = t1 - rangeMs; }
+  zoom = (t1 - t0 >= data[1] - data[0] - 1) ? null : { t0, t1 };
+  el('resetZoom').disabled = !zoom;
+  const wrap = el('chart').parentElement;
+  if (wrap) wrap.classList.toggle('zoomed', !!zoom);
+  draw();
 }
 
 /** Zooms the time axis by `factor` while keeping the moment under `x` (canvas px) fixed. */
@@ -594,6 +655,8 @@ function zoomAtX(x, factor) {
   if (t1 > data[1]) { t1 = data[1]; t0 = t1 - newRange; }
   zoom = (t1 - t0 >= data[1] - data[0] - 1) ? null : { t0, t1 };
   el('resetZoom').disabled = !zoom;
+  const wrap = el('chart').parentElement;
+  if (wrap) wrap.classList.toggle('zoomed', !!zoom);
   draw();
 }
 
@@ -621,8 +684,13 @@ function onCanvasTouchStart(e) {
     hover = null; hideTooltip();
   } else if (e.touches.length === 1) {
     // Treat a single-touch as a tap-near-point: run the same nearest-point hit test as hover.
+    // If the plot is already zoomed, record the start position so a subsequent drag can pan.
     e.preventDefault();
     pinchState = null;
+    const { x } = touchPoint(e.touches[0]);
+    if (zoom && plotRect && x >= plotRect.left && x <= plotRect.right) {
+      panState = { startX: x, startXr: [plotRect.xr[0], plotRect.xr[1]] };
+    }
     showTooltipForTouch(e.touches[0]);
   }
 }
@@ -657,16 +725,26 @@ function onCanvasTouchMove(e) {
     el('resetZoom').disabled = !zoom;
     draw();
   } else if (!pinchState && e.touches.length === 1) {
-    // Single-finger drag drags the tap tooltip along the data.
     e.preventDefault();
+    if (panState) {
+      // Horizontal finger drag pans the time axis once the user has moved past a small threshold.
+      const { x } = touchPoint(e.touches[0]);
+      const dxPx = panState.startX - x;
+      if (Math.abs(dxPx) > 4) {
+        hover = null; hideTooltip();
+        panByPixels(dxPx, panState.startXr);
+        return;
+      }
+    }
     showTooltipForTouch(e.touches[0]);
   }
 }
 
 function onCanvasTouchEnd(e) {
-  // Any touch end resets pinch; leave the sticky tap tooltip visible until dismissed by a tap
-  // outside the chart (wired up in init()).
+  // Any touch end resets pinch and pan; leave the sticky tap tooltip visible until dismissed
+  // by a tap outside the chart (wired up in init()).
   if (e.touches.length < 2) pinchState = null;
+  if (e.touches.length === 0) panState = null;
 }
 
 function showTooltipForTouch(touch) {
